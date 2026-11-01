@@ -3,8 +3,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { formatearRut } from "@/lib/rut";
 
-type Alumno = { id: string; rut: string; nombre: string; curso: string; pagadas: number; entregadas: number; pendientes: number };
-type Resultado = { estado: "ok" | "completo" | "sin_pago" | "no_encontrado" | "invalido"; mensaje: string; alumno?: Alumno };
+type Alumno = {
+  id: string; rut: string; nombre: string; curso: string;
+  pagadas: number; entregadas: number; pendientes: number;
+  personas: number; ingresados: number; personasPendientes: number;
+};
+type Resultado = {
+  estado: "ok" | "acompanante" | "completo" | "sin_pago" | "no_encontrado" | "invalido";
+  mensaje: string;
+  alumno?: Alumno;
+};
 
 function leer(k: string) {
   try { return localStorage.getItem(k) || ""; } catch { return ""; }
@@ -24,10 +32,26 @@ function avisar(ok: boolean) {
   } catch { /* */ }
 }
 
+/** Contador con botones grandes, pensado para usar con una mano en la puerta */
+function Contador({ etiqueta, valor, max, onCambio }: { etiqueta: string; valor: number; max: number; onCambio: (n: number) => void }) {
+  return (
+    <div style={{ marginTop: 12 }}>
+      <div style={{ fontWeight: 700, color: "var(--text)" }}>{etiqueta}</div>
+      <div className="contador" style={{ justifyContent: "center", marginTop: 6 }}>
+        <button type="button" onClick={() => onCambio(Math.max(0, valor - 1))} aria-label={`Quitar ${etiqueta}`}>−</button>
+        <output>{valor}</output>
+        <button type="button" onClick={() => onCambio(Math.min(max, valor + 1))} aria-label={`Agregar ${etiqueta}`}>+</button>
+        <span className="muted">de {max}</span>
+      </div>
+    </div>
+  );
+}
+
 export default function Escaner() {
   const [puesto, setPuesto] = useState("");
   const [res, setRes] = useState<Resultado | null>(null);
-  const [cantidad, setCantidad] = useState(1);
+  const [cartones, setCartones] = useState(0);
+  const [personas, setPersonas] = useState(0);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState("");
   const [exito, setExito] = useState("");
@@ -52,8 +76,15 @@ export default function Escaner() {
       if (r.status === 401) { window.location.reload(); return; }
       const data = (await r.json()) as Resultado;
       setRes(data);
-      setCantidad(data.alumno?.pendientes || 1);
-      avisar(data.estado === "ok");
+      const a = data.alumno;
+      if (a) {
+        // Primera vez: todos los cartones pendientes y 2 personas por cartón.
+        // Acompañante que llega después: 0 cartones y 1 persona.
+        const c = a.pendientes;
+        setCartones(c);
+        setPersonas(c > 0 ? Math.min(a.personasPendientes, c * 2) : Math.min(1, a.personasPendientes));
+      }
+      avisar(data.estado === "ok" || data.estado === "acompanante");
     } catch {
       setError("Sin conexión. Reintenta o usa la lista de respaldo.");
       avisar(false);
@@ -86,19 +117,31 @@ export default function Escaner() {
     try { lector.current?.resume(); } catch { /* */ }
   }
 
-  async function entregar() {
-    if (!res?.alumno) return;
+  async function registrar() {
+    if (!res?.alumno || cartones + personas === 0) return;
     setCargando(true); setError("");
     try {
       const r = await fetch("/api/staff/entregar", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ alumnoId: res.alumno.id, cantidad, puesto }),
+        body: JSON.stringify({ alumnoId: res.alumno.id, cartones, personas, puesto }),
       });
       const data = await r.json();
       if (!r.ok) throw new Error(data.error || "Error");
-      setExito(`✅ Entregados ${cantidad} cartón(es). Total entregado: ${data.entregadas} de ${data.pagadas}.`);
-      setRes({ ...res, estado: data.entregadas >= data.pagadas ? "completo" : "ok",
-        alumno: { ...res.alumno, entregadas: data.entregadas, pendientes: data.pagadas - data.entregadas } });
+      const partes = [];
+      if (cartones > 0) partes.push(`${cartones} cartón(es) entregado(s)`);
+      if (personas > 0) partes.push(`${personas} persona(s) ingresada(s)`);
+      setExito(`✅ ${partes.join(" · ")}`);
+      const a = res.alumno;
+      const nuevo: Alumno = {
+        ...a,
+        entregadas: data.entregadas, pendientes: data.pagadas - data.entregadas,
+        ingresados: data.ingresados, personasPendientes: data.pagadas * 2 - data.ingresados,
+      };
+      setRes({
+        ...res, alumno: nuevo,
+        estado: nuevo.pendientes > 0 ? "ok" : nuevo.personasPendientes > 0 ? "acompanante" : "completo",
+      });
+      setCartones(0); setPersonas(0);
       avisar(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Error");
@@ -114,9 +157,12 @@ export default function Escaner() {
   }
 
   const a = res?.alumno;
-  const clase = res?.estado === "ok" ? "ok" : res?.estado === "completo" ? "warn" : "bad";
+  const clase = res?.estado === "ok" ? "ok" : res?.estado === "acompanante" || res?.estado === "completo" ? "warn" : "bad";
   const titulo =
-    res?.estado === "ok" ? "PAGADO ✅" : res?.estado === "completo" ? "YA RETIRADO ⚠️" : res?.estado === "sin_pago" ? "SIN PAGO ❌" : "NO VÁLIDO ❌";
+    res?.estado === "ok" ? "PAGADO ✅"
+      : res?.estado === "acompanante" ? "INGRESO ACOMPAÑANTE 👥"
+      : res?.estado === "completo" ? "YA INGRESARON TODOS ⚠️"
+      : res?.estado === "sin_pago" ? "SIN PAGO ❌" : "NO VÁLIDO ❌";
 
   return (
     <main>
@@ -148,24 +194,36 @@ export default function Escaner() {
             <>
               <div className="nombre">{a.nombre}</div>
               <div>{a.curso} · RUT {formatearRut(a.rut)}</div>
-              <div style={{ marginTop: 10, fontSize: "1.1rem" }}>
-                Pagadas: <strong>{a.pagadas}</strong> · Entregadas: <strong>{a.entregadas}</strong> · Por entregar:{" "}
-                <strong>{a.pendientes}</strong>
+              <div className="stats" style={{ marginTop: 12, textAlign: "left" }}>
+                <div className="stat">
+                  <div className="v">{a.entregadas}/{a.pagadas}</div>
+                  <div className="l">🎟️ Cartones entregados</div>
+                </div>
+                <div className="stat">
+                  <div className="v">{a.ingresados}/{a.personas}</div>
+                  <div className="l">👥 Personas ingresadas</div>
+                </div>
               </div>
+              {res.estado === "acompanante" && (
+                <p style={{ marginTop: 12, marginBottom: 0, color: "var(--text)" }}>
+                  El cartón ya fue entregado. <strong>Solo marca el ingreso</strong> de quien llega ahora.
+                </p>
+              )}
             </>
           ) : (
             <div>{res.mensaje}</div>
           )}
 
-          {a && a.pendientes > 0 && (
-            <div style={{ marginTop: 16 }}>
-              <div className="contador" style={{ justifyContent: "center" }}>
-                <button type="button" onClick={() => setCantidad((c) => Math.max(1, c - 1))}>−</button>
-                <output>{cantidad}</output>
-                <button type="button" onClick={() => setCantidad((c) => Math.min(a.pendientes, c + 1))}>+</button>
-              </div>
-              <button className="btn ok" onClick={entregar} disabled={cargando}>
-                {cargando ? "Registrando…" : `Entregar ${cantidad} cartón(es)`}
+          {a && (a.pendientes > 0 || a.personasPendientes > 0) && (
+            <div style={{ marginTop: 8 }}>
+              {a.pendientes > 0 && (
+                <Contador etiqueta="🎟️ Cartones a entregar ahora" valor={cartones} max={a.pendientes} onCambio={setCartones} />
+              )}
+              {a.personasPendientes > 0 && (
+                <Contador etiqueta="👥 Personas que ingresan ahora" valor={personas} max={a.personasPendientes} onCambio={setPersonas} />
+              )}
+              <button className="btn ok" onClick={registrar} disabled={cargando || cartones + personas === 0}>
+                {cargando ? "Registrando…" : "Registrar"}
               </button>
             </div>
           )}

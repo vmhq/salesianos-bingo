@@ -156,6 +156,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <div className="stat"><div className="v">{s.alumnos}</div><div className="l">Alumnos con entradas</div></div>
         <div className="stat"><div className="v">{s.compras}</div><div className="l">Pagos aprobados</div></div>
         <div className="stat"><div className="v">{s.entregadas}</div><div className="l">Cartones entregados</div></div>
+        <div className="stat"><div className="v">{s.ingresados} / {s.vendidas * 2}</div><div className="l">Personas ingresadas</div></div>
         <div className="stat"><div className="v">{s.pendientes}</div><div className="l">Compras pendientes</div></div>
         <div className="stat"><div className="v">{s.correos_fallidos}</div><div className="l">Correos sin enviar</div></div>
       </div>

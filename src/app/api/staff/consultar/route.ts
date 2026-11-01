@@ -12,9 +12,11 @@ function extraerToken(codigo: string): string {
 }
 
 function publico(a: ResumenAlumno) {
+  const personas = a.pagadas * 2;
   return {
     id: a.id, rut: a.rut, nombre: a.nombre, curso: a.curso,
     pagadas: a.pagadas, entregadas: a.entregadas, pendientes: Math.max(0, a.pagadas - a.entregadas),
+    personas, ingresados: a.ingresados, personasPendientes: Math.max(0, personas - a.ingresados),
   };
 }
 
@@ -35,8 +37,11 @@ export async function POST(req: Request) {
 
   if (!alumno) return NextResponse.json({ estado: "no_encontrado", mensaje: "No existe en el sistema" });
   if (alumno.pagadas < 1) return NextResponse.json({ estado: "sin_pago", mensaje: "Sin entradas pagadas", alumno: publico(alumno) });
-  if (alumno.entregadas >= alumno.pagadas) {
-    return NextResponse.json({ estado: "completo", mensaje: "Ya se entregaron todos los cartones", alumno: publico(alumno) });
+
+  const p = publico(alumno);
+  if (p.pendientes > 0) return NextResponse.json({ estado: "ok", mensaje: "Pagado", alumno: p });
+  if (p.personasPendientes > 0) {
+    return NextResponse.json({ estado: "acompanante", mensaje: "Cartones ya entregados: solo ingreso de acompañantes", alumno: p });
   }
-  return NextResponse.json({ estado: "ok", mensaje: "Pagado", alumno: publico(alumno) });
+  return NextResponse.json({ estado: "completo", mensaje: "Ya entregó todos los cartones e ingresaron todas las personas", alumno: p });
 }

@@ -60,3 +60,8 @@
   cancelación con `x-allow-cancelable-status: at_terminal` (HTTP 202 = solicitada, se confirma por webhook), estado `action_required`,
   firma del webhook con `data.id` tal cual (se acepta también en minúsculas).
 - "Simular estado de la order" solo funciona con credenciales de prueba, por eso no se usa en producción.
+
+## Acompañantes que llegan después
+- Cada entrada = 1 cartón + 2 personas. Se llevan **dos contadores** por alumno: cartones entregados (tabla `entregas`) y personas ingresadas (tabla `ingresos`).
+- El mismo QR puede escanearse otra vez: si los cartones ya se entregaron pero faltan personas, el escáner muestra **"INGRESO ACOMPAÑANTE"** y solo permite marcar ingresos.
+- `registrar_puerta` registra cartones y personas en una transacción, con límites: cartones ≤ pagadas, personas ≤ pagadas × 2.

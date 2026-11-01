@@ -24,6 +24,7 @@ export type Alumno = {
 export type ResumenAlumno = Alumno & {
   pagadas: number;
   entregadas: number;
+  ingresados: number;
   emails: string | null;
   created_at: string;
 };
@@ -81,7 +82,7 @@ export async function registrarEvento(origen: string, paymentId: string | null, 
 
 export type Estadisticas = {
   vendidas: number; reservadas: number; recaudado: number; compras: number; alumnos: number;
-  entregadas: number; correos_fallidos: number; pendientes: number; reembolsadas: number;
+  entregadas: number; ingresados: number; correos_fallidos: number; pendientes: number; reembolsadas: number;
   por_medio: Partial<Record<MedioPago, { entradas: number; monto: number }>>;
   hoy_por_medio: Partial<Record<MedioPago, { entradas: number; monto: number; ventas: number }>>;
 };

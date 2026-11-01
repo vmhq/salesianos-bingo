@@ -21,9 +21,9 @@ export async function GET() {
     if (!data || data.length < 1000) break;
   }
 
-  const encabezado = ["RUT", "Alumno", "Curso", "Pagadas", "Entregadas", "Pendientes", "Correos", "Codigo QR (ultimos 6)"];
+  const encabezado = ["RUT", "Alumno", "Curso", "Pagadas", "Cartones entregados", "Cartones pendientes", "Personas permitidas", "Personas ingresadas", "Correos", "Codigo QR (ultimos 6)"];
   const lineas = filas.map((a) =>
-    [formatearRut(a.rut), a.nombre, a.curso, a.pagadas, a.entregadas, a.pagadas - a.entregadas, a.emails, a.qr_token.slice(-6)]
+    [formatearRut(a.rut), a.nombre, a.curso, a.pagadas, a.entregadas, a.pagadas - a.entregadas, a.pagadas * 2, a.ingresados, a.emails, a.qr_token.slice(-6)]
       .map(csv).join(";"),
   );
   const contenido = "﻿" + [encabezado.join(";"), ...lineas].join("\n");

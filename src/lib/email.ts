@@ -44,7 +44,7 @@ export async function enviarCorreoEntrada(opts: {
     </div>
     ${ev.fecha ? `<p style="margin:0 0 4px">📅 ${esc(ev.fecha)}</p>` : ""}
     ${ev.lugar ? `<p style="margin:0 0 16px">📍 ${esc(ev.lugar)}</p>` : ""}
-    <p style="margin:0 0 16px;font-size:14px">Muestra este QR en la entrada para retirar tus cartones.<br/>Es el mismo QR para todas las entradas de este RUT.</p>
+    <p style="margin:0 0 16px;font-size:14px">Muestra este QR en la entrada para retirar tus cartones.<br/>Es el mismo QR para todas las entradas de este RUT.<br/>Si tu acompañante llega después, puede ingresar con este mismo QR.</p>
     <a href="${link}" style="display:inline-block;background:#1f4fd1;color:#fff;text-decoration:none;padding:12px 20px;border-radius:10px">Ver mi entrada</a>
   </div>
   <p style="font-size:12px;color:#777;text-align:center;margin-top:16px">No compartas este QR: quien lo presente podrá retirar los cartones.</p>
