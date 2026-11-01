@@ -52,7 +52,9 @@ export type OrdenMP = {
   status_detail?: string;
   external_reference?: string;
   total_amount?: string;
-  transactions?: { payments?: { id?: string; status?: string; status_detail?: string; amount?: string; paid_amount?: string }[] };
+  transactions?: {
+    payments?: { id?: string; status?: string; status_detail?: string; amount?: string; paid_amount?: string; tip_amount?: string }[];
+  };
 };
 
 export async function crearOrdenPoint(opts: { compra: Compra; terminalId: string; descripcion: string }): Promise<OrdenMP> {
@@ -101,14 +103,26 @@ export async function procesarOrden(orden: OrdenMP, origen: string): Promise<Est
     await registrarEvento(origen, `ord:${orden.id}`, "sin_compra", { status: orden.status });
     return "rechazado";
   }
-  if (compra.estado === "pagado") return "pagado";
-
   const st = (orden.status || "").toLowerCase();
+
+  if (compra.estado === "pagado") {
+    // Reembolso hecho después (desde el POS o el panel de MP): la compra deja de contar
+    if (st === "refunded" && compra.mp_order_id === orden.id) {
+      await db().from("compras")
+        .update({ estado: "reembolsado", mp_status: st, updated_at: new Date().toISOString() })
+        .eq("id", compra.id);
+      await registrarEvento(origen, `ord:${orden.id}`, "reembolsado", { compra: compra.id, medio: "pos" });
+      return "cancelado";
+    }
+    return "pagado";
+  }
   if (st === "processed") {
+    // "amount" es lo que pedimos cobrar; "paid_amount" puede incluir propina (tip_amount), por eso solo se exige que no sea menor.
     const pago = orden.transactions?.payments?.[0];
-    const pagado = Math.round(Number(pago?.paid_amount ?? pago?.amount ?? orden.total_amount ?? NaN));
-    if (pagado !== compra.monto) {
-      await registrarEvento(origen, `ord:${orden.id}`, "monto_invalido", { compra: compra.id, esperado: compra.monto, recibido: pagado });
+    const pedido = Math.round(Number(pago?.amount ?? orden.total_amount ?? NaN));
+    const pagado = pago?.paid_amount != null ? Math.round(Number(pago.paid_amount)) : pedido;
+    if (pedido !== compra.monto || !(pagado >= compra.monto)) {
+      await registrarEvento(origen, `ord:${orden.id}`, "monto_invalido", { compra: compra.id, esperado: compra.monto, pedido, pagado });
       return "error_monto";
     }
     const { data, error } = await db().rpc("registrar_pago_aprobado", {
