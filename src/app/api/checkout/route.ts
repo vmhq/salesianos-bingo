@@ -4,6 +4,7 @@ import { config } from "@/lib/config";
 import { db } from "@/lib/db";
 import { crearPreferencia } from "@/lib/mercadopago";
 import { normalizarRut } from "@/lib/rut";
+import { esCursoValido } from "@/lib/cursos";
 import { precioActual } from "@/lib/precio";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +12,7 @@ export const dynamic = "force-dynamic";
 const Esquema = z.object({
   rut: z.string().min(3).max(20),
   alumnoNombre: z.string().trim().min(3).max(100),
-  curso: z.string().trim().min(1).max(40),
+  curso: z.string().trim().refine(esCursoValido, "Curso no válido"),
   compradorNombre: z.string().trim().min(3).max(100),
   email: z.string().trim().toLowerCase().pipe(z.email()),
   telefono: z.string().trim().max(20).optional().default(""),

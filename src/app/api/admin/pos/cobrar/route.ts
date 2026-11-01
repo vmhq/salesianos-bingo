@@ -4,6 +4,7 @@ import { db, type Compra } from "@/lib/db";
 import { crearOrdenPoint, ErrorMP } from "@/lib/point";
 import { precioActual } from "@/lib/precio";
 import { normalizarRut } from "@/lib/rut";
+import { esCursoValido } from "@/lib/cursos";
 import { exigirRol } from "@/lib/sesion";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +14,7 @@ const Esquema = z.object({
   terminalId: z.string().trim().min(5).max(100),
   rut: z.string().trim().max(20).optional().default(""),
   alumnoNombre: z.string().trim().max(100).optional().default(""),
-  curso: z.string().trim().max(40).optional().default(""),
+  curso: z.string().trim().refine((c) => c === "" || esCursoValido(c), "Curso no válido").optional().default(""),
   compradorNombre: z.string().trim().max(100).optional().default(""),
   email: z.union([z.literal(""), z.string().trim().toLowerCase().pipe(z.email())]).optional().default(""),
   telefono: z.string().trim().max(20).optional().default(""),

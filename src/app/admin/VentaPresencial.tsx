@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { formatearRut, normalizarRut } from "@/lib/rut";
 import TerminalPoint from "./TerminalPoint";
+import SelectorCurso from "../SelectorCurso";
+import { esCursoValido } from "@/lib/cursos";
 
 /**
  * Venta presencial: SOLO INGRESO (sin cartón), 1 persona por entrada.
@@ -63,7 +65,7 @@ export default function VentaPresencial({ precio }: { precio: number }) {
       const d = await r.json();
       if (d.alumno) {
         if (!nombre) setNombre(d.alumno.nombre);
-        if (!curso) setCurso(d.alumno.curso);
+        if (!curso && esCursoValido(d.alumno.curso)) setCurso(d.alumno.curso);
         setInfoRut(`Ya registrado: ${d.alumno.nombre} (${d.alumno.curso})`);
       } else {
         setInfoRut("Alumno nuevo");
@@ -294,7 +296,7 @@ export default function VentaPresencial({ precio }: { precio: number }) {
             </div>
             <div>
               <label htmlFor="vp-curso">Curso</label>
-              <input id="vp-curso" maxLength={40} value={curso} onChange={(e) => setCurso(e.target.value)} placeholder="Ej: 3° Medio B" />
+              <SelectorCurso id="vp-curso" value={curso} onChange={setCurso} />
             </div>
           </div>
           <label htmlFor="vp-email">Correo para enviar el QR del alumno (opcional)</label>

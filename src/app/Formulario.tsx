@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { formatearRut, normalizarRut } from "@/lib/rut";
+import SelectorCurso from "./SelectorCurso";
 
 export default function Formulario({ precio, maxPorCompra }: { precio: number; maxPorCompra: number }) {
   const max = maxPorCompra;
@@ -71,7 +72,7 @@ export default function Formulario({ precio, maxPorCompra }: { precio: number; m
       <label htmlFor="alumnoNombre">Nombre completo del alumno</label>
       <input id="alumnoNombre" name="alumnoNombre" required minLength={3} maxLength={100} />
       <label htmlFor="curso">Curso</label>
-      <input id="curso" name="curso" required maxLength={40} placeholder="Ej: 3° Medio B" />
+      <SelectorCurso id="curso" name="curso" required />
 
       <h2 style={{ marginTop: 24 }}>Datos de quien compra 💳</h2>
       <label htmlFor="compradorNombre">Nombre</label>
