@@ -25,7 +25,6 @@ export const config = {
     lugar: process.env.EVENTO_LUGAR || "",
   },
   precio: num("PRECIO_ENTRADA", 1000),
-  maxEntradas: num("MAX_ENTRADAS", 1700),
   maxPorCompra: num("MAX_POR_COMPRA", 10),
   reservaMin: num("RESERVA_MINUTOS", 30),
   ventasAbiertas: process.env.VENTAS_ABIERTAS !== "false",

@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { formatearRut, normalizarRut } from "@/lib/rut";
 
-export default function Formulario({ precio, maxPorCompra, disponibles }: { precio: number; maxPorCompra: number; disponibles: number }) {
-  const max = Math.min(maxPorCompra, disponibles);
+export default function Formulario({ precio, maxPorCompra }: { precio: number; maxPorCompra: number }) {
+  const max = maxPorCompra;
   const [cantidad, setCantidad] = useState(1);
   const [rut, setRut] = useState("");
   const [rutError, setRutError] = useState("");

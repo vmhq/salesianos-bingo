@@ -1,10 +1,10 @@
 # Plan de implementación – Bingo Salesianos 🎱
 
 ## Reglas del negocio
-- 1 entrada = 1 cartón = 2 personas. Cupo total: **1.700 entradas** (`MAX_ENTRADAS`).
+- 1 entrada = 1 cartón = 2 personas. **Sin tope** de entradas.
 - Las compras se asocian al **RUT del alumno**. Un RUT puede comprar sin tope (máx. `MAX_POR_COMPRA` por transacción, pero puede repetir).
 - **Un solo QR por alumno**, que cubre todas sus entradas pagadas. En la puerta se ve “pagadas / entregadas” y se entregan los cartones pendientes.
-- Precio de prueba: **$1.000 CLP** (`PRECIO_ENTRADA`, solo en el servidor).
+- Precio editable desde `/admin` (tabla `configuracion`); `PRECIO_ENTRADA` es solo el valor de respaldo.
 
 ## Arquitectura
 | Pieza | Uso |
@@ -29,7 +29,7 @@
 - **Correo fallido** → se guarda el error y se reintenta en la conciliación; `/reenviar` permite pedirlo de nuevo (RUT + correo).
 - **Doble escaneo / dos celulares** → bloqueo por alumno en la base de datos.
 - **Sin internet en la puerta** → exportar CSV desde `/admin` antes del evento.
-- **Sobreventa** → bloqueo con advisory lock al crear la compra.
+- **Precio** → se guarda en cada compra; el webhook valida el monto contra esa compra, así que cambiar el precio no afecta pagos en curso.
 - **Reembolsos/contracargos** → la compra pasa a `reembolsado` y deja de contar.
 
 ## Pasos

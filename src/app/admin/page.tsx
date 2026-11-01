@@ -5,6 +5,8 @@ import { formatearRut } from "@/lib/rut";
 import { rolActual } from "@/lib/sesion";
 import Login from "../Login";
 import AccionesAdmin from "./AccionesAdmin";
+import PrecioAdmin from "./PrecioAdmin";
+import { precioActual } from "@/lib/precio";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +17,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   if (rol !== "admin") return <Login titulo="Panel de administración" />;
 
   const { q = "" } = await searchParams;
-  const s = await estadisticas(config.reservaMin);
+  const [s, precio] = await Promise.all([estadisticas(config.reservaMin), precioActual()]);
 
   let consulta = db()
     .from("compras")
@@ -36,7 +38,6 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     .gte("recibido_at", new Date(Date.now() - 3 * 24 * 3600_000).toISOString())
     .order("recibido_at", { ascending: false }).limit(10);
 
-  const pct = Math.min(100, Math.round((s.vendidas / config.maxEntradas) * 100));
 
   return (
     <main className="ancho">
@@ -50,11 +51,15 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <div className="card">
         <div className="total" style={{ marginTop: 0 }}>
           <span>Entradas vendidas</span>
-          <strong>{s.vendidas} / {config.maxEntradas}</strong>
+          <strong>{s.vendidas.toLocaleString("es-CL")}</strong>
         </div>
-        <div className="barra"><div style={{ width: `${pct}%` }} /></div>
-        <span className="muted">{pct}% · {s.reservadas} reservadas en pago · ventas {config.ventasAbiertas ? "abiertas" : "cerradas"}</span>
+        <span className="muted">
+          {(s.vendidas * 2).toLocaleString("es-CL")} personas · {s.reservadas} en proceso de pago · sin tope · ventas{" "}
+          {config.ventasAbiertas ? "abiertas" : "cerradas"}
+        </span>
       </div>
+
+      <PrecioAdmin precio={precio} />
 
       <div className="stats">
         <div className="stat"><div className="v">${s.recaudado.toLocaleString("es-CL")}</div><div className="l">Recaudado (bruto)</div></div>

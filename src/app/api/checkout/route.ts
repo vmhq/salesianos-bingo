@@ -4,6 +4,7 @@ import { config } from "@/lib/config";
 import { db } from "@/lib/db";
 import { crearPreferencia } from "@/lib/mercadopago";
 import { normalizarRut } from "@/lib/rut";
+import { precioActual } from "@/lib/precio";
 
 export const dynamic = "force-dynamic";
 
@@ -36,16 +37,18 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: `Máximo ${config.maxPorCompra} entradas por compra.` }, { status: 400 });
   }
 
+  const precio = await precioActual();
+
   const { data: compraId, error } = await db().rpc("crear_compra", {
     p_rut: rut,
     p_alumno_nombre: datos.alumnoNombre,
     p_curso: datos.curso,
     p_cantidad: datos.cantidad,
-    p_precio: config.precio,
+    p_precio: precio,
     p_comprador_nombre: datos.compradorNombre,
     p_email: datos.email,
     p_telefono: datos.telefono,
-    p_max: config.maxEntradas,
+    p_max: 0, // sin tope de entradas
     p_reserva_min: config.reservaMin,
   });
 
@@ -61,7 +64,7 @@ export async function POST(req: Request) {
     const pref = await crearPreferencia({
       compraId: compraId as string,
       cantidad: datos.cantidad,
-      precio: config.precio,
+      precio,
       compradorNombre: datos.compradorNombre,
       compradorEmail: datos.email,
       rut,
