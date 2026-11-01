@@ -294,12 +294,12 @@ export default function VentaPresencial({ precio }: { precio: number }) {
         )}
       </div>
 
-      <label>Cantidad de entradas (1 cartón = 2 personas)</label>
+      <label>Cantidad de entradas (cada entrada = 1 cartón para 2 personas)</label>
       <div className="contador">
         <button type="button" onClick={() => setCantidad((c) => Math.max(1, c - 1))}>−</button>
         <output>{cantidad}</output>
         <button type="button" onClick={() => setCantidad((c) => Math.min(50, c + 1))}>+</button>
-        <span className="muted">{cantidad * 2} personas</span>
+        <span className="muted">{cantidad} {cantidad === 1 ? "cartón" : "cartones"} · {cantidad * 2} personas</span>
       </div>
 
       <label style={{ display: "flex", alignItems: "center", gap: 10, fontWeight: 600, marginTop: 16 }}>

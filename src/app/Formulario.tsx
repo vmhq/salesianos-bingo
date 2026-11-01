@@ -90,12 +90,12 @@ export default function Formulario({ precio, maxPorCompra }: { precio: number; m
       <input id="telefono" name="telefono" type="tel" maxLength={20} autoComplete="tel" placeholder="+56 9 ..." />
       <input className="oculto" name="sitio" tabIndex={-1} autoComplete="off" aria-hidden="true" />
 
-      <label>Cantidad de entradas (1 cartón = 2 personas)</label>
+      <label>Cantidad de entradas (cada entrada = 1 cartón para 2 personas)</label>
       <div className="contador">
         <button type="button" onClick={() => setCantidad((c) => Math.max(1, c - 1))} aria-label="Quitar una">−</button>
         <output aria-live="polite">{cantidad}</output>
         <button type="button" onClick={() => setCantidad((c) => Math.min(max, c + 1))} aria-label="Agregar una">+</button>
-        <span className="muted">{cantidad * 2} personas</span>
+        <span className="muted">{cantidad} {cantidad === 1 ? "cartón" : "cartones"} · {cantidad * 2} personas</span>
       </div>
 
       <div className="total">
