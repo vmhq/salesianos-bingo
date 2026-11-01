@@ -63,7 +63,7 @@ export async function crearOrdenPoint(opts: { compra: Compra; terminalId: string
     body: JSON.stringify({
       type: "point",
       external_reference: compra.id,
-      expiration_time: "PT15M",
+      expiration_time: "PT5M", // el cobro queda 5 minutos disponible en el POS
       transactions: { payments: [{ amount: String(compra.monto) }] },
       config: {
         point: { terminal_id: opts.terminalId, print_on_terminal: "no_ticket" },

@@ -139,7 +139,7 @@ export default function VentaPresencial({ precio }: { precio: number }) {
       } catch {
         setCobro((c) => c && { ...c, aviso: "Sin conexión, reintentando…" });
       }
-      if (Date.now() - t0 > 16 * 60_000) clearInterval(sondeo.current!);
+      if (Date.now() - t0 > 6 * 60_000) clearInterval(sondeo.current!);
     }, 2500);
   }
 
