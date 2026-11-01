@@ -20,20 +20,23 @@ export default async function Inicio() {
 
   return (
     <main>
-      <h1>{ev.nombre} 🎱</h1>
-      <p className="muted">
-        {ev.fecha && <>📅 {ev.fecha} · </>}
-        {ev.lugar && <>📍 {ev.lugar}</>}
-      </p>
+      <h1>Compra tu entrada 🎱</h1>
+      {(ev.fecha || ev.lugar) && (
+        <p className="muted">
+          {ev.fecha && <>📅 {ev.fecha}</>}
+          {ev.fecha && ev.lugar && " · "}
+          {ev.lugar && <>📍 {ev.lugar}</>}
+        </p>
+      )}
 
       <div className="card">
-        <p>
-          Cada entrada incluye <strong>1 cartón para 2 personas</strong> y cuesta{" "}
-          <strong>${precio.toLocaleString("es-CL")}</strong>.
-        </p>
-        <p className="muted" style={{ marginBottom: 0 }}>
-          Al pagar recibirás un <strong>código QR por correo</strong>. Es el mismo QR para todas las entradas del alumno:
-          muéstralo en la entrada para retirar tus cartones.
+        <div className="total" style={{ marginTop: 0 }}>
+          <span>Entrada con cartón</span>
+          <strong>${precio.toLocaleString("es-CL")}</strong>
+        </div>
+        <p className="muted" style={{ margin: "4px 0 0" }}>
+          Cada entrada incluye <strong>1 cartón para 2 personas</strong>. Al pagar recibirás un <strong>código QR por correo</strong>:
+          es el mismo QR para todas las entradas del alumno y lo muestras en la entrada para retirar tus cartones.
         </p>
       </div>
 
