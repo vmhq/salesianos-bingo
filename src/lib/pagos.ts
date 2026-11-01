@@ -1,0 +1,133 @@
+import "server-only";
+import { db, registrarEvento, resumenPorId, type Compra } from "./db";
+import { buscarPagosPorReferencia, obtenerPago, type PagoMP } from "./mercadopago";
+import { enviarCorreoEntrada } from "./email";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function obtenerCompra(id: string): Promise<Compra | null> {
+  if (!UUID.test(id)) return null;
+  const { data, error } = await db().from("compras").select("*").eq("id", id).maybeSingle();
+  if (error) throw error;
+  return data as Compra | null;
+}
+
+/** Envía (o reintenta) el correo de una compra pagada. Nunca lanza error. */
+export async function enviarCorreoCompra(compraId: string): Promise<boolean> {
+  try {
+    const compra = await obtenerCompra(compraId);
+    if (!compra || compra.estado !== "pagado") return false;
+    const alumno = await resumenPorId(compra.alumno_id);
+    if (!alumno) return false;
+    await enviarCorreoEntrada({
+      para: compra.comprador_email,
+      compradorNombre: compra.comprador_nombre,
+      alumno,
+      cantidadCompra: compra.cantidad,
+      idempotencia: `entrada-${compra.id}`,
+    });
+    await db().from("compras").update({ email_enviado_at: new Date().toISOString(), email_error: null }).eq("id", compra.id);
+    return true;
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    console.error("Error enviando correo", compraId, msg);
+    await db().from("compras").update({ email_error: msg.slice(0, 500) }).eq("id", compraId);
+    return false;
+  }
+}
+
+/**
+ * Procesa un pago YA obtenido desde la API de Mercado Pago (fuente de verdad).
+ * Idempotente: se puede llamar muchas veces con el mismo pago.
+ */
+export async function procesarPago(pago: PagoMP, origen: string): Promise<string> {
+  const paymentId = String(pago.id);
+  const compraId = pago.external_reference || "";
+  const compra = await obtenerCompra(compraId);
+
+  if (!compra) {
+    await registrarEvento(origen, paymentId, "sin_compra", { external_reference: compraId, status: pago.status });
+    return "sin_compra";
+  }
+
+  if (pago.status === "approved") {
+    if (pago.currency_id !== "CLP" || Math.round(pago.transaction_amount) !== compra.monto) {
+      await registrarEvento(origen, paymentId, "monto_invalido", {
+        compra: compra.id, esperado: compra.monto, recibido: pago.transaction_amount, moneda: pago.currency_id,
+      });
+      return "monto_invalido";
+    }
+    const { data, error } = await db().rpc("registrar_pago_aprobado", {
+      p_compra_id: compra.id, p_payment_id: paymentId, p_mp_status: pago.status_detail || pago.status,
+    });
+    if (error) throw error;
+    const fila = (data as { resultado: string; compra_id: string }[])[0];
+    await registrarEvento(origen, paymentId, fila.resultado, { compra: fila.compra_id });
+
+    if (fila.resultado === "nuevo" || fila.resultado === "extra") {
+      await enviarCorreoCompra(fila.compra_id);
+    }
+    return fila.resultado;
+  }
+
+  if (pago.status === "refunded" || pago.status === "charged_back") {
+    await db().from("compras")
+      .update({ estado: "reembolsado", mp_status: pago.status, updated_at: new Date().toISOString() })
+      .eq("mp_payment_id", paymentId);
+    await registrarEvento(origen, paymentId, "reembolsado", { compra: compra.id });
+    return "reembolsado";
+  }
+
+  if ((pago.status === "rejected" || pago.status === "cancelled") && compra.estado === "pendiente") {
+    // Se guarda el estado, pero la compra puede volver a intentarse con el mismo link.
+    await db().from("compras").update({ mp_status: pago.status, updated_at: new Date().toISOString() })
+      .eq("id", compra.id).eq("estado", "pendiente");
+  }
+  await registrarEvento(origen, paymentId, `estado_${pago.status}`, { compra: compra.id });
+  return pago.status;
+}
+
+export async function procesarPaymentId(paymentId: string, origen: string): Promise<string> {
+  const pago = await obtenerPago(paymentId);
+  return procesarPago(pago, origen);
+}
+
+/** Busca en MP los pagos de una compra (respaldo si el webhook no llegó). */
+export async function conciliarCompra(compraId: string, origen = "conciliacion"): Promise<void> {
+  const pagos = await buscarPagosPorReferencia(compraId);
+  for (const p of pagos) {
+    if (["approved", "refunded", "charged_back"].includes(p.status)) {
+      await procesarPago(p, origen);
+    }
+  }
+}
+
+/** Revisa compras pendientes recientes y correos no enviados. */
+export async function conciliarTodo(): Promise<{ revisadas: number; correos: number; expiradas: number }> {
+  const desde = new Date(Date.now() - 3 * 24 * 3600_000).toISOString();
+  const { data: pendientes, error } = await db()
+    .from("compras").select("id").eq("estado", "pendiente").gte("created_at", desde).limit(500);
+  if (error) throw error;
+
+  let revisadas = 0;
+  for (const c of pendientes || []) {
+    try {
+      await conciliarCompra(c.id);
+      revisadas++;
+    } catch (e) {
+      console.error("Error conciliando", c.id, e);
+    }
+  }
+
+  const { data: sinCorreo } = await db()
+    .from("compras").select("id").eq("estado", "pagado").is("email_enviado_at", null).limit(200);
+  let correos = 0;
+  for (const c of sinCorreo || []) if (await enviarCorreoCompra(c.id)) correos++;
+
+  const limite = new Date(Date.now() - 24 * 3600_000).toISOString();
+  const { data: exp } = await db()
+    .from("compras").update({ estado: "expirado", updated_at: new Date().toISOString() })
+    .eq("estado", "pendiente").lt("created_at", limite).select("id");
+
+  return { revisadas, correos, expiradas: exp?.length || 0 };
+}

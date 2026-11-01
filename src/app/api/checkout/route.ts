@@ -1,0 +1,76 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { config } from "@/lib/config";
+import { db } from "@/lib/db";
+import { crearPreferencia } from "@/lib/mercadopago";
+import { normalizarRut } from "@/lib/rut";
+
+export const dynamic = "force-dynamic";
+
+const Esquema = z.object({
+  rut: z.string().min(3).max(20),
+  alumnoNombre: z.string().trim().min(3).max(100),
+  curso: z.string().trim().min(1).max(40),
+  compradorNombre: z.string().trim().min(3).max(100),
+  email: z.string().trim().toLowerCase().pipe(z.email()),
+  telefono: z.string().trim().max(20).optional().default(""),
+  cantidad: z.coerce.number().int().min(1),
+  sitio: z.string().max(0).optional(), // honeypot anti-bots
+});
+
+export async function POST(req: Request) {
+  if (!config.ventasAbiertas) {
+    return NextResponse.json({ error: "La venta de entradas está cerrada." }, { status: 403 });
+  }
+
+  let datos: z.infer<typeof Esquema>;
+  try {
+    datos = Esquema.parse(await req.json());
+  } catch {
+    return NextResponse.json({ error: "Revisa los datos del formulario." }, { status: 400 });
+  }
+
+  const rut = normalizarRut(datos.rut);
+  if (!rut) return NextResponse.json({ error: "El RUT del alumno no es válido." }, { status: 400 });
+  if (datos.cantidad > config.maxPorCompra) {
+    return NextResponse.json({ error: `Máximo ${config.maxPorCompra} entradas por compra.` }, { status: 400 });
+  }
+
+  const { data: compraId, error } = await db().rpc("crear_compra", {
+    p_rut: rut,
+    p_alumno_nombre: datos.alumnoNombre,
+    p_curso: datos.curso,
+    p_cantidad: datos.cantidad,
+    p_precio: config.precio,
+    p_comprador_nombre: datos.compradorNombre,
+    p_email: datos.email,
+    p_telefono: datos.telefono,
+    p_max: config.maxEntradas,
+    p_reserva_min: config.reservaMin,
+  });
+
+  if (error) {
+    if (error.message?.includes("AGOTADO")) {
+      return NextResponse.json({ error: "No quedan suficientes entradas disponibles 😔" }, { status: 409 });
+    }
+    console.error("crear_compra", error);
+    return NextResponse.json({ error: "No pudimos crear la compra. Intenta nuevamente." }, { status: 500 });
+  }
+
+  try {
+    const pref = await crearPreferencia({
+      compraId: compraId as string,
+      cantidad: datos.cantidad,
+      precio: config.precio,
+      compradorNombre: datos.compradorNombre,
+      compradorEmail: datos.email,
+      rut,
+    });
+    await db().from("compras").update({ mp_preference_id: pref.id }).eq("id", compraId);
+    return NextResponse.json({ url: pref.init_point, compraId });
+  } catch (e) {
+    console.error("crearPreferencia", e);
+    await db().from("compras").update({ estado: "expirado" }).eq("id", compraId);
+    return NextResponse.json({ error: "Mercado Pago no respondió. Intenta en unos minutos." }, { status: 502 });
+  }
+}

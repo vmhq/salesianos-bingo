@@ -1,0 +1,43 @@
+# Plan de implementación – Bingo Salesianos 🎱
+
+## Reglas del negocio
+- 1 entrada = 1 cartón = 2 personas. Cupo total: **1.700 entradas** (`MAX_ENTRADAS`).
+- Las compras se asocian al **RUT del alumno**. Un RUT puede comprar sin tope (máx. `MAX_POR_COMPRA` por transacción, pero puede repetir).
+- **Un solo QR por alumno**, que cubre todas sus entradas pagadas. En la puerta se ve “pagadas / entregadas” y se entregan los cartones pendientes.
+- Precio de prueba: **$1.000 CLP** (`PRECIO_ENTRADA`, solo en el servidor).
+
+## Arquitectura
+| Pieza | Uso |
+|---|---|
+| Next.js 16 en **Vercel** | Formulario, API, webhook, escáner, panel admin |
+| **Supabase** (Postgres) | Datos. RLS activo sin políticas: solo el servidor accede |
+| **Mercado Pago Checkout Pro** | Cobro. `external_reference = id de la compra` |
+| **Resend** | Correo con el QR |
+
+## Flujo
+1. `/` → formulario (RUT alumno validado con dígito verificador, nombre, curso, comprador, correo, cantidad).
+2. `POST /api/checkout` → función SQL `crear_compra` (bloqueo atómico de cupo; reserva 30 min) → preferencia MP (expira en 30 min) → redirige a MP.
+3. MP notifica a `POST /api/webhooks/mercadopago` → se valida la firma `x-signature` → **se consulta el pago a la API de MP** (nunca se confía en el aviso) → se valida monto y moneda → `registrar_pago_aprobado` (idempotente).
+4. Si el pago es nuevo → correo con QR (con clave de idempotencia en Resend).
+5. `/compra/[id]` → página de retorno; si aún está pendiente, busca el pago en MP (respaldo si el webhook falló).
+6. Día del bingo: `/staff` → escáner (cámara) o búsqueda por RUT → `registrar_entrega` (atómica, nunca entrega más de lo pagado).
+
+## A prueba de fallos
+- **Webhook perdido** → conciliación en la página de retorno, cron diario y botón “Conciliar ahora” en `/admin`.
+- **Webhook repetido** → `mp_payment_id` único + función idempotente.
+- **Mismo link pagado dos veces** → se registra como compra extra (no se pierde dinero ni entradas).
+- **Correo fallido** → se guarda el error y se reintenta en la conciliación; `/reenviar` permite pedirlo de nuevo (RUT + correo).
+- **Doble escaneo / dos celulares** → bloqueo por alumno en la base de datos.
+- **Sin internet en la puerta** → exportar CSV desde `/admin` antes del evento.
+- **Sobreventa** → bloqueo con advisory lock al crear la compra.
+- **Reembolsos/contracargos** → la compra pasa a `reembolsado` y deja de contar.
+
+## Pasos
+1. ✅ Esquema SQL (`supabase/migrations/0001_esquema.sql`).
+2. ✅ App Next.js (compra, webhook, correo, escáner, admin, reenvío, conciliación).
+3. ✅ Pruebas de RUT y firma del webhook + build.
+4. Crear proyecto Supabase y aplicar migración.
+5. Crear proyecto Vercel conectado a GitHub y cargar variables.
+6. **Tú:** pegar las claves secretas en Vercel (ver README), configurar webhook en MP, verificar dominio en Resend.
+7. Prueba general con compras reales de $1.000 y escaneo desde 2 celulares.
+8. Antes del evento: subir precio real, exportar CSV de respaldo.

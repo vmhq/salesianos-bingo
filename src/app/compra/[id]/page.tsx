@@ -1,0 +1,79 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { resumenPorId } from "@/lib/db";
+import { formatearRut } from "@/lib/rut";
+import { conciliarCompra, obtenerCompra, procesarPaymentId } from "@/lib/pagos";
+import Refrescar from "../../Refrescar";
+
+export const dynamic = "force-dynamic";
+
+export default async function CompraPage({
+  params, searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | undefined>>;
+}) {
+  const { id } = await params;
+  const sp = await searchParams;
+  let compra = await obtenerCompra(id);
+  if (!compra) notFound();
+
+  // Respaldo: si el webhook aún no llegó, consultamos directamente a Mercado Pago
+  if (compra.estado === "pendiente") {
+    try {
+      const pid = sp.payment_id || sp.collection_id;
+      if (pid && /^\d+$/.test(pid)) await procesarPaymentId(pid, "retorno");
+      else await conciliarCompra(compra.id, "retorno");
+    } catch (e) {
+      console.error("conciliar retorno", e);
+    }
+    compra = (await obtenerCompra(id))!;
+  }
+
+  const alumno = await resumenPorId(compra.alumno_id);
+  const fallo = sp.status === "rejected" || sp.status === "failure" || sp.collection_status === "rejected";
+
+  return (
+    <main>
+      <h1>Tu compra</h1>
+      {compra.estado === "pagado" && alumno ? (
+        <div className="card centro">
+          <div className="exito">✅ ¡Pago confirmado!</div>
+          <p style={{ marginTop: 16 }}>
+            <strong>{alumno.nombre}</strong> · {alumno.curso}
+            <br />
+            <span className="muted">RUT {formatearRut(alumno.rut)}</span>
+          </p>
+          <img className="qr" src={`/api/qr/${alumno.qr_token}`} alt="Código QR de entrada" />
+          <p>
+            Esta compra: <strong>{compra.cantidad}</strong> entrada(s) · Total con este QR:{" "}
+            <strong>{alumno.pagadas}</strong>
+          </p>
+          <p className="muted">
+            {compra.email_enviado_at
+              ? `También te lo enviamos a ${compra.comprador_email} 📩`
+              : `Estamos enviando el QR a ${compra.comprador_email}. Si no llega, revisa spam o usa "Reenviar mi QR".`}
+          </p>
+          <Link className="btn sec" href={`/entrada/${alumno.qr_token}`}>Guardar enlace de mi entrada</Link>
+        </div>
+      ) : compra.estado === "pendiente" ? (
+        <div className="card">
+          {fallo ? (
+            <div className="error">El pago no se completó. Puedes intentarlo de nuevo.</div>
+          ) : (
+            <div className="aviso">⏳ Estamos esperando la confirmación de Mercado Pago. Esta página se actualiza sola.</div>
+          )}
+          {!fallo && <Refrescar />}
+          <Link className="btn sec" href="/">Volver al inicio</Link>
+        </div>
+      ) : (
+        <div className="card">
+          <div className="error">
+            {compra.estado === "reembolsado" ? "Esta compra fue reembolsada." : "Esta compra expiró o fue rechazada."}
+          </div>
+          <Link className="btn" href="/">Hacer una nueva compra</Link>
+        </div>
+      )}
+    </main>
+  );
+}

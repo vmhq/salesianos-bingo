@@ -1,0 +1,86 @@
+import "server-only";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { config } from "./config";
+
+let cliente: SupabaseClient | null = null;
+
+export function db(): SupabaseClient {
+  if (!cliente) {
+    cliente = createClient(config.supabaseUrl(), config.supabaseSecret(), {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+  }
+  return cliente;
+}
+
+export type Alumno = {
+  id: string;
+  rut: string;
+  nombre: string;
+  curso: string;
+  qr_token: string;
+};
+
+export type ResumenAlumno = Alumno & {
+  pagadas: number;
+  entregadas: number;
+  emails: string | null;
+  created_at: string;
+};
+
+export type Compra = {
+  id: string;
+  alumno_id: string;
+  cantidad: number;
+  precio_unitario: number;
+  monto: number;
+  comprador_nombre: string;
+  comprador_email: string;
+  comprador_telefono: string | null;
+  estado: "pendiente" | "pagado" | "rechazado" | "expirado" | "reembolsado";
+  mp_preference_id: string | null;
+  mp_payment_id: string | null;
+  mp_status: string | null;
+  pagado_at: string | null;
+  email_enviado_at: string | null;
+  email_error: string | null;
+  created_at: string;
+};
+
+export async function resumenPorId(alumnoId: string): Promise<ResumenAlumno | null> {
+  const { data, error } = await db().from("resumen_alumnos").select("*").eq("id", alumnoId).maybeSingle();
+  if (error) throw error;
+  return data as ResumenAlumno | null;
+}
+
+export async function resumenPorToken(token: string): Promise<ResumenAlumno | null> {
+  if (!/^[a-f0-9]{32}$/.test(token)) return null;
+  const { data, error } = await db().from("resumen_alumnos").select("*").eq("qr_token", token).maybeSingle();
+  if (error) throw error;
+  return data as ResumenAlumno | null;
+}
+
+export async function resumenPorRut(rut: string): Promise<ResumenAlumno | null> {
+  const { data, error } = await db().from("resumen_alumnos").select("*").eq("rut", rut).maybeSingle();
+  if (error) throw error;
+  return data as ResumenAlumno | null;
+}
+
+export async function registrarEvento(origen: string, paymentId: string | null, resultado: string, detalle?: unknown) {
+  try {
+    await db().from("eventos_pago").insert({ origen, payment_id: paymentId, resultado, detalle: detalle ?? null });
+  } catch (e) {
+    console.error("No se pudo registrar evento", e);
+  }
+}
+
+export type Estadisticas = {
+  vendidas: number; reservadas: number; recaudado: number; compras: number; alumnos: number;
+  entregadas: number; correos_fallidos: number; pendientes: number; reembolsadas: number;
+};
+
+export async function estadisticas(reservaMin: number): Promise<Estadisticas> {
+  const { data, error } = await db().rpc("estadisticas", { p_reserva_min: reservaMin });
+  if (error) throw error;
+  return data as Estadisticas;
+}

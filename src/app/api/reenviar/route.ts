@@ -1,0 +1,46 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { db, resumenPorRut } from "@/lib/db";
+import { enviarCorreoEntrada } from "@/lib/email";
+import { normalizarRut } from "@/lib/rut";
+
+export const dynamic = "force-dynamic";
+
+const Esquema = z.object({ rut: z.string().max(20), email: z.string().trim().toLowerCase().pipe(z.email()) });
+const RESPUESTA = { ok: true, mensaje: "Si los datos coinciden con una compra pagada, te enviamos el QR a ese correo 📩" };
+
+export async function POST(req: Request) {
+  let datos: z.infer<typeof Esquema>;
+  try {
+    datos = Esquema.parse(await req.json());
+  } catch {
+    return NextResponse.json({ error: "Revisa el RUT y el correo." }, { status: 400 });
+  }
+  const rut = normalizarRut(datos.rut);
+  if (!rut) return NextResponse.json({ error: "El RUT no es válido." }, { status: 400 });
+
+  const alumno = await resumenPorRut(rut);
+  if (!alumno || alumno.pagadas < 1) return NextResponse.json(RESPUESTA);
+
+  const { data: compras } = await db()
+    .from("compras").select("id, comprador_nombre, cantidad")
+    .eq("alumno_id", alumno.id).eq("estado", "pagado").eq("comprador_email", datos.email)
+    .order("pagado_at", { ascending: false }).limit(1);
+  const compra = compras?.[0];
+  if (!compra) return NextResponse.json(RESPUESTA);
+
+  try {
+    // Clave por hora: evita spam, pero permite volver a pedirlo más tarde
+    const hora = new Date().toISOString().slice(0, 13);
+    await enviarCorreoEntrada({
+      para: datos.email,
+      compradorNombre: compra.comprador_nombre,
+      alumno,
+      cantidadCompra: compra.cantidad,
+      idempotencia: `reenvio-${alumno.id}-${datos.email}-${hora}`,
+    });
+  } catch (e) {
+    console.error("reenviar", e);
+  }
+  return NextResponse.json(RESPUESTA);
+}

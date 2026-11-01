@@ -1,0 +1,37 @@
+# Bingo Salesianos 🎱
+
+Venta de entradas (1 cartón = 2 personas) con Mercado Pago, QR por correo y escáner en la puerta.
+
+- **/** formulario de compra · **/reenviar** reenvío del QR
+- **/staff** escáner de la entrada (contraseña staff o admin)
+- **/admin** panel, conciliación y lista de respaldo CSV
+
+Ver [PLAN.md](PLAN.md) para la arquitectura y las medidas contra fallos.
+
+## Puesta en marcha
+
+1. **Supabase**: aplicar `supabase/migrations/0001_esquema.sql` (ya aplicado en el proyecto `salesianos-bingo`).
+2. **Vercel**: variables de entorno según `.env.example`.
+3. **Mercado Pago** → *Tus integraciones* → tu app → **Webhooks**:
+   - URL: `https://<tu-dominio>/api/webhooks/mercadopago`
+   - Evento: **Pagos**
+   - Copia la *clave secreta* en `MP_WEBHOOK_SECRET`.
+4. **Resend**: verifica tu dominio y usa un remitente de ese dominio en `EMAIL_FROM`
+   (sin dominio verificado, Resend solo envía a tu propio correo).
+
+## Desarrollo
+
+```bash
+npm install
+cp .env.example .env.local   # completar
+npm run dev
+npm test
+```
+
+## Día del evento ✅
+
+- [ ] Hacer una compra de prueba real y escanearla.
+- [ ] En `/admin`: **Conciliar con Mercado Pago** y revisar que “Correos sin enviar” esté en 0.
+- [ ] Descargar la **lista CSV** de respaldo (por si falla internet).
+- [ ] Poner `VENTAS_ABIERTAS=false` cuando cierre la venta.
+- [ ] Cada puesto: abrir `/staff`, escribir el nombre del puesto y activar la cámara.
