@@ -48,7 +48,16 @@ export default function TerminalPoint({ valor, onCambio }: { valor: string; onCa
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, modo }),
       });
       const d = await r.json();
-      if (!r.ok) throw new Error(d.error || "Error");
+      if (!r.ok) {
+        throw new Error(
+          modo === "STANDALONE"
+            ? "Mercado Pago no permitió volver al modo normal por la app. Hazlo en el POS: Más opciones > Configuraciones > Modo de vinculación."
+            : d.error || "Error",
+        );
+      }
+      alert(modo === "PDV"
+        ? "Listo. Reinicia el POS y verifica en Más opciones > Configuraciones > Modo de vinculación que diga «Punto de Venta (PDV)»."
+        : "Listo. Reinicia el POS.");
       await cargar();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Error");

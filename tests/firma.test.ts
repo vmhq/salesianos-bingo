@@ -33,3 +33,15 @@ test("comparación segura", () => {
   assert.equal(igualSeguro("abc", "abc"), true);
   assert.equal(igualSeguro("abc", "abd"), false);
 });
+
+test("acepta firma de order con data.id en mayúsculas (como el SDK oficial)", () => {
+  const id = "ORD01JQ4S4KY8HWQ6NA5PXB65B3D3";
+  const v1 = firmar(id, "req-2", "1742505638683");
+  assert.equal(validarFirmaMP({ xSignature: `ts=1742505638683,v1=${v1}`, xRequestId: "req-2", dataId: id, secret }), true);
+});
+
+test("acepta firma calculada con data.id en minúsculas", () => {
+  const id = "ORD01JQ4S4KY8HWQ6NA5PXB65B3D3";
+  const v1 = firmar(id.toLowerCase(), "req-3", "1742505638683");
+  assert.equal(validarFirmaMP({ xSignature: `ts=1742505638683,v1=${v1}`, xRequestId: "req-3", dataId: id, secret }), true);
+});

@@ -79,14 +79,23 @@ export async function obtenerOrden(id: string): Promise<OrdenMP> {
   return mp<OrdenMP>(`/v1/orders/${encodeURIComponent(id)}`);
 }
 
+/**
+ * Cancela una orden. En estado "created" es inmediato (HTTP 200).
+ * En "at_terminal" MP solo acepta la solicitud (HTTP 202) y la confirma después por webhook.
+ */
 export async function cancelarOrden(id: string): Promise<OrdenMP> {
   return mp<OrdenMP>(`/v1/orders/${encodeURIComponent(id)}/cancel`, {
     method: "POST",
-    headers: { "X-Idempotency-Key": `cancel-${id}` },
+    headers: {
+      "X-Idempotency-Key": crypto.randomUUID(), // MP rechaza claves reutilizadas en cancelaciones
+      "x-allow-cancelable-status": "at_terminal",
+    },
   });
 }
 
-export type EstadoCobro = "esperando" | "en_terminal" | "pagado" | "rechazado" | "cancelado" | "expirado" | "error_monto";
+export type EstadoCobro =
+  | "esperando" | "en_terminal" | "accion_requerida" | "cancelacion_solicitada"
+  | "pagado" | "rechazado" | "cancelado" | "expirado" | "error_monto";
 
 const FINALES_FALLIDOS: Record<string, EstadoCobro> = {
   canceled: "cancelado", cancelled: "cancelado", failed: "rechazado", expired: "expirado", refunded: "cancelado",
@@ -141,5 +150,10 @@ export async function procesarOrden(orden: OrdenMP, origen: string): Promise<Est
       .eq("id", compra.id).eq("estado", "pendiente");
     return FINALES_FALLIDOS[st];
   }
-  return st === "at_terminal" ? "en_terminal" : "esperando";
+  if (st === "action_required") return "accion_requerida";
+  if (st === "at_terminal") {
+    const detalle = orden.transactions?.payments?.[0]?.status_detail;
+    return detalle === "cancellation_requested" ? "cancelacion_solicitada" : "en_terminal";
+  }
+  return "esperando";
 }

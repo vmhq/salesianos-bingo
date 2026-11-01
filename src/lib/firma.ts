@@ -33,15 +33,18 @@ export function validarFirmaMP(opts: {
     if (!Number.isFinite(tsSeg) || Math.abs(ahora - tsSeg) > opts.toleranciaSeg) return false;
   }
 
-  let manifiesto = "";
-  if (dataId) manifiesto += `id:${/^[a-z0-9]+$/i.test(dataId) ? dataId.toLowerCase() : dataId};`;
-  if (xRequestId) manifiesto += `request-id:${xRequestId};`;
-  manifiesto += `ts:${ts};`;
-
-  const esperado = createHmac("sha256", secret).update(manifiesto).digest("hex");
-  const a = Buffer.from(esperado, "hex");
+  // El SDK oficial firma data.id tal cual (ej. "ORD01..."); la documentación antigua lo pedía en minúsculas.
+  // Se aceptan ambas variantes.
+  const ids = dataId ? [...new Set([dataId.trim(), dataId.trim().toLowerCase()])] : [""];
   const b = Buffer.from(v1, "hex");
-  return a.length === b.length && timingSafeEqual(a, b);
+  return ids.some((id) => {
+    let manifiesto = "";
+    if (id) manifiesto += `id:${id};`;
+    if (xRequestId) manifiesto += `request-id:${xRequestId.trim()};`;
+    manifiesto += `ts:${ts};`;
+    const a = Buffer.from(createHmac("sha256", secret).update(manifiesto).digest("hex"), "hex");
+    return a.length === b.length && timingSafeEqual(a, b);
+  });
 }
 
 /** Firma simple para cookies de sesión: "<rol>.<exp>.<hmac>" */

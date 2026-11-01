@@ -56,3 +56,7 @@
 - `registrar_pago_aprobado` marca la compra pagada y, si se pidió, **entrega los cartones en la misma transacción**. Una compra POS nunca genera compras duplicadas.
 - Si el POS falla: botón **"Registrar POS manualmente"** (o efectivo).
 - Webhook: en el panel de MP activar también el evento **Order (Mercado Pago)**.
+- Verificado contra la documentación de MP Chile (Orders Point): monto entero sin decimales, `expiration_time` entre PT30S y PT3H,
+  cancelación con `x-allow-cancelable-status: at_terminal` (HTTP 202 = solicitada, se confirma por webhook), estado `action_required`,
+  firma del webhook con `data.id` tal cual (se acepta también en minúsculas).
+- "Simular estado de la order" solo funciona con credenciales de prueba, por eso no se usa en producción.

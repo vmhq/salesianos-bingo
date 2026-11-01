@@ -140,7 +140,7 @@ export default function VentaPresencial({ precio }: { precio: number }) {
         setCobro((c) => c && { ...c, aviso: "Sin conexión, reintentando…" });
       }
       if (Date.now() - t0 > 6 * 60_000) clearInterval(sondeo.current!);
-    }, 2500);
+    }, 3000);
   }
 
   async function cancelarCobro() {
@@ -206,8 +206,16 @@ export default function VentaPresencial({ precio }: { precio: number }) {
           {!fallido ? (
             <>
               <div className="grande">💳 ${cobro.monto.toLocaleString("es-CL")}</div>
-              <div className="nombre">{cobro.estado === "en_terminal" ? "Pase la tarjeta en el POS" : "Enviando cobro al POS…"}</div>
+              <div className="nombre">
+                {cobro.estado === "en_terminal" ? "Pase la tarjeta en el POS"
+                  : cobro.estado === "accion_requerida" ? "El POS pide una confirmación: revísalo"
+                  : cobro.estado === "cancelacion_solicitada" ? "Cancelación solicitada, esperando al POS…"
+                  : "Enviando cobro al POS…"}
+              </div>
               <div style={{ marginTop: 8 }}>{nombre} · {cantidad} entrada(s)</div>
+              {cobro.estado === "esperando" && (
+                <p style={{ marginTop: 10, marginBottom: 0 }}>Si el cobro no aparece en el POS, presiona <strong>Actualizar</strong> o el <strong>botón verde</strong> del terminal.</p>
+              )}
               <p className="muted" style={{ marginTop: 12, marginBottom: 0 }}>Esta pantalla se actualiza sola cuando Mercado Pago confirma el pago.</p>
             </>
           ) : (
@@ -230,7 +238,7 @@ export default function VentaPresencial({ precio }: { precio: number }) {
             <button className="btn sec" onClick={nuevaVenta}>Nueva venta</button>
           </>
         ) : (
-          <button className="btn sec" onClick={cancelarCobro}>Cancelar cobro</button>
+          <button className="btn sec" onClick={cancelarCobro} disabled={cobro.estado === "cancelacion_solicitada"}>Cancelar cobro</button>
         )}
       </div>
     );

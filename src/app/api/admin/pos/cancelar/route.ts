@@ -18,9 +18,14 @@ export async function POST(req: Request) {
     // Si ya está en la pantalla del POS, MP exige cancelarlo en el propio terminal
     const estado = await procesarOrden(await obtenerOrden(compra.mp_order_id), "pos_cancelar").catch(() => "esperando");
     if (estado === "pagado") return NextResponse.json({ estado });
-    const enTerminal = e instanceof ErrorMP && e.status === 409;
+    const conflicto = e instanceof ErrorMP && e.status === 409;
     return NextResponse.json(
-      { error: enTerminal ? "El cobro ya está en la pantalla del POS: cancélalo directamente en el terminal." : "No se pudo cancelar. Cancélalo en el POS.", estado },
+      {
+        error: conflicto
+          ? "Mercado Pago no permitió cancelar (el pago puede estar procesándose o el POS necesita actualizar su software). Cancélalo directamente en el POS."
+          : "No se pudo cancelar. Cancélalo en el POS.",
+        estado,
+      },
       { status: 409 },
     );
   }
