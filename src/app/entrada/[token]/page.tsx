@@ -1,9 +1,11 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { config } from "@/lib/config";
 import { resumenPorToken } from "@/lib/db";
 import { formatearRut } from "@/lib/rut";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Mi entrada" };
 
 export default async function EntradaPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;

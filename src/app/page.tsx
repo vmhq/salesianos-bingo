@@ -1,9 +1,12 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { config } from "@/lib/config";
 import { precioActual } from "@/lib/precio";
 import Formulario from "./Formulario";
 
 export const dynamic = "force-dynamic";
+// En la página raíz la plantilla del layout no se aplica, por eso el título va completo
+export const metadata: Metadata = { title: { absolute: `Compra - ${process.env.EVENTO_NOMBRE || "Bingo Salesianos"}` } };
 
 export default async function Inicio() {
   let precio = config.precio;

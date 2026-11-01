@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
+const NOMBRE = process.env.EVENTO_NOMBRE || "Bingo Salesianos";
+
 export const metadata: Metadata = {
-  title: process.env.EVENTO_NOMBRE || "Bingo Salesianos",
+  title: { default: NOMBRE, template: `%s - ${NOMBRE}` },
   description: "Compra tu entrada para el bingo",
   robots: { index: false },
 };

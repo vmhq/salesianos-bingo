@@ -1,4 +1,5 @@
 import "server-only";
+import { armarRemitente } from "./remitente";
 
 function req(nombre: string): string {
   const v = process.env[nombre];
@@ -33,7 +34,8 @@ export const config = {
   mpAccessToken: () => req("MP_ACCESS_TOKEN"),
   mpWebhookSecret: () => process.env.MP_WEBHOOK_SECRET || "",
   resendKey: () => req("RESEND_API_KEY"),
-  emailFrom: () => process.env.EMAIL_FROM || "Bingo Salesianos <onboarding@resend.dev>",
+  /** Remitente: EMAIL_FROM_NOMBRE (opcional) + dirección de EMAIL_FROM ("Nombre <correo>" o solo el correo) */
+  emailFrom: () => armarRemitente(process.env.EMAIL_FROM_NOMBRE, process.env.EMAIL_FROM),
   emailReplyTo: () => process.env.EMAIL_REPLY_TO || "",
   staffPassword: () => req("STAFF_PASSWORD"),
   adminPassword: () => req("ADMIN_PASSWORD"),

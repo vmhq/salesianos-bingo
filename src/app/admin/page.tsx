@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { config } from "@/lib/config";
 import { db, estadisticas, NOMBRE_MEDIO, type Compra } from "@/lib/db";
@@ -10,6 +11,11 @@ import VentaPresencial from "./VentaPresencial";
 import { precioActual } from "@/lib/precio";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ tab?: string }> }): Promise<Metadata> {
+  const { tab } = await searchParams;
+  return { title: tab === "presencial" ? "Venta presencial" : "Panel" };
+}
 
 /** Medianoche de hoy en Chile (respeta horario de verano/invierno) */
 function inicioDiaSantiago(): Date {

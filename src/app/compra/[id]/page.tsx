@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { resumenPorId } from "@/lib/db";
@@ -6,6 +7,7 @@ import { conciliarCompra, obtenerCompra, procesarPaymentId } from "@/lib/pagos";
 import Refrescar from "../../Refrescar";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Tu compra" };
 
 export default async function CompraPage({
   params, searchParams,
