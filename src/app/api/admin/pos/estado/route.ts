@@ -30,10 +30,8 @@ export async function GET(req: Request) {
     estado,
     monto: compra.monto,
     cantidad: compra.cantidad,
-    entregar: compra.entregar_al_pagar,
+    ingresar: compra.entregar_al_pagar,
     correo: !compra.comprador_email ? "sin_correo" : compra.email_enviado_at ? "enviado" : "error",
     alumno: alumno && { nombre: alumno.nombre, curso: alumno.curso, rut: alumno.rut },
-    pagadas: alumno?.pagadas ?? 0,
-    entregadas: alumno?.entregadas ?? 0,
   });
 }

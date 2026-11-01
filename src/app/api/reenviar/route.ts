@@ -20,7 +20,7 @@ export async function POST(req: Request) {
   if (!rut) return NextResponse.json({ error: "El RUT no es válido." }, { status: 400 });
 
   const alumno = await resumenPorRut(rut);
-  if (!alumno || alumno.pagadas < 1) return NextResponse.json(RESPUESTA);
+  if (!alumno || (alumno.pagadas < 1 && alumno.presenciales < 1)) return NextResponse.json(RESPUESTA);
 
   const { data: compras } = await db()
     .from("compras").select("id, comprador_nombre, cantidad")

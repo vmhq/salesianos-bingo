@@ -24,6 +24,7 @@ export async function enviarCorreoCompra(compraId: string): Promise<boolean> {
       compradorNombre: compra.comprador_nombre,
       alumno,
       cantidadCompra: compra.cantidad,
+      tipo: compra.tipo_entrada,
       idempotencia: `entrada-${compra.id}`,
     });
     await db().from("compras").update({ email_enviado_at: new Date().toISOString(), email_error: null }).eq("id", compra.id);

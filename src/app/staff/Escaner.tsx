@@ -5,7 +5,7 @@ import { formatearRut } from "@/lib/rut";
 
 type Alumno = {
   id: string; rut: string; nombre: string; curso: string;
-  pagadas: number; entregadas: number; pendientes: number;
+  pagadas: number; entregadas: number; pendientes: number; presenciales: number;
   personas: number; ingresados: number; personasPendientes: number;
 };
 type Resultado = {
@@ -135,7 +135,7 @@ export default function Escaner() {
       const nuevo: Alumno = {
         ...a,
         entregadas: data.entregadas, pendientes: data.pagadas - data.entregadas,
-        ingresados: data.ingresados, personasPendientes: data.pagadas * 2 - data.ingresados,
+        ingresados: data.ingresados, personasPendientes: data.pagadas * 2 + (data.presenciales ?? 0) - data.ingresados,
       };
       setRes({
         ...res, alumno: nuevo,
@@ -195,14 +195,23 @@ export default function Escaner() {
               <div className="nombre">{a.nombre}</div>
               <div>{a.curso} · RUT {formatearRut(a.rut)}</div>
               <div className="stats" style={{ marginTop: 12, textAlign: "left" }}>
-                <div className="stat">
-                  <div className="v">{a.entregadas}/{a.pagadas}</div>
-                  <div className="l">🎟️ Cartones entregados</div>
-                </div>
+                {a.pagadas > 0 && (
+                  <div className="stat">
+                    <div className="v">{a.entregadas}/{a.pagadas}</div>
+                    <div className="l">🎟️ Cartones entregados</div>
+                  </div>
+                )}
                 <div className="stat">
                   <div className="v">{a.ingresados}/{a.personas}</div>
                   <div className="l">👥 Personas ingresadas</div>
                 </div>
+              </div>
+              {a.presenciales > 0 && (
+                <p className="muted" style={{ margin: "8px 0 0" }}>
+                  Incluye {a.presenciales} entrada(s) presencial(es) sin cartón
+                </p>
+              )}
+              <div>
               </div>
               {res.estado === "acompanante" && (
                 <p style={{ marginTop: 12, marginBottom: 0, color: "var(--text)" }}>

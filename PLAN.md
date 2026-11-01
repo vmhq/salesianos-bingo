@@ -65,3 +65,13 @@
 - Cada entrada = 1 cartón + 2 personas. Se llevan **dos contadores** por alumno: cartones entregados (tabla `entregas`) y personas ingresadas (tabla `ingresos`).
 - El mismo QR puede escanearse otra vez: si los cartones ya se entregaron pero faltan personas, el escáner muestra **"INGRESO ACOMPAÑANTE"** y solo permite marcar ingresos.
 - `registrar_puerta` registra cartones y personas en una transacción, con límites: cartones ≤ pagadas, personas ≤ pagadas × 2.
+
+## Online vs. presencial (definición final)
+| | Online (web + Mercado Pago) | Presencial (efectivo / POS) |
+|---|---|---|
+| Incluye | **1 cartón** | **Solo ingreso, sin cartón** |
+| Personas por entrada | 2 | 1 |
+| Precio | `precio_entrada` (editable en /admin) | `precio_presencial` (editable en /admin) |
+| RUT alumno | Obligatorio | Opcional |
+| Ingreso | Escaneando el QR | Se marca al pagar (opcional desmarcarlo) |
+- `compras.tipo_entrada` = `carton` | `ingreso`. Personas permitidas por alumno = cartones × 2 + entradas presenciales.

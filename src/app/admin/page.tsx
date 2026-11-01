@@ -8,7 +8,7 @@ import Login from "../Login";
 import AccionesAdmin from "./AccionesAdmin";
 import PrecioAdmin from "./PrecioAdmin";
 import VentaPresencial from "./VentaPresencial";
-import { precioActual } from "@/lib/precio";
+import { precios } from "@/lib/precio";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +35,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   if (rol !== "admin") return <Login titulo="Panel de administración" />;
 
   const { q = "", tab } = await searchParams;
-  const [s, precio] = await Promise.all([estadisticas(config.reservaMin), precioActual()]);
+  const [s, precio] = await Promise.all([estadisticas(config.reservaMin), precios()]);
+  const personasPermitidas = s.vendidas * 2 + s.presenciales;
   const encabezado = (
     <>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
@@ -55,7 +56,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     const inicioHoy = inicioDiaSantiago();
     const { data: ventasHoy } = await db()
       .from("compras")
-      .select("*, alumnos!inner(rut, nombre, curso)")
+      .select("*, alumnos(rut, nombre, curso)")
       .in("medio_pago", ["efectivo", "pos"])
       .gte("pagado_at", inicioHoy.toISOString())
       .order("pagado_at", { ascending: false })
@@ -69,29 +70,29 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <main className="ancho">
         {encabezado}
         <div className="dos-columnas">
-          <VentaPresencial precio={precio} />
+          <VentaPresencial precio={precio.presencial} />
           <div>
             <div className="card">
               <h2>💰 Caja de hoy</h2>
               <div className="stats">
-                <div className="stat"><div className="v">${ef.monto.toLocaleString("es-CL")}</div><div className="l">💵 Efectivo · {ef.entradas} entradas · {ef.ventas} ventas</div></div>
-                <div className="stat"><div className="v">${pos.monto.toLocaleString("es-CL")}</div><div className="l">💳 POS · {pos.entradas} entradas · {pos.ventas} ventas</div></div>
-                <div className="stat"><div className="v">${mp.monto.toLocaleString("es-CL")}</div><div className="l">🌐 Mercado Pago hoy · {mp.entradas} entradas</div></div>
+                <div className="stat"><div className="v">${ef.monto.toLocaleString("es-CL")}</div><div className="l">💵 Efectivo · {ef.entradas} personas · {ef.ventas} ventas</div></div>
+                <div className="stat"><div className="v">${pos.monto.toLocaleString("es-CL")}</div><div className="l">💳 POS · {pos.entradas} personas · {pos.ventas} ventas</div></div>
+                <div className="stat"><div className="v">${mp.monto.toLocaleString("es-CL")}</div><div className="l">🌐 Online hoy · {mp.entradas} entradas con cartón</div></div>
               </div>
               <p className="muted" style={{ marginTop: 12, marginBottom: 0, fontSize: "0.85rem" }}>
-                Precio actual: ${precio.toLocaleString("es-CL")}. Usa el efectivo de esta tarjeta para cuadrar la caja al cierre.
+                Entrada presencial: ${precio.presencial.toLocaleString("es-CL")} (1 persona, sin cartón). Usa el efectivo de esta tarjeta para cuadrar la caja al cierre.
               </p>
             </div>
             <div className="card">
               <h2>Ventas presenciales de hoy</h2>
               <div className="tabla">
                 <table>
-                  <thead><tr><th>Hora</th><th>Alumno</th><th>Cant.</th><th>Monto</th><th>Medio</th><th>Registró</th></tr></thead>
+                  <thead><tr><th>Hora</th><th>Alumno</th><th>Personas</th><th>Monto</th><th>Medio</th><th>Registró</th></tr></thead>
                   <tbody>
                     {((ventasHoy || []) as FilaCompra[]).map((c) => (
                         <tr key={c.id}>
                           <td>{new Date(c.pagado_at!).toLocaleTimeString("es-CL", { timeZone: "America/Santiago", hour: "2-digit", minute: "2-digit" })}</td>
-                          <td>{c.alumnos?.nombre}<br /><span className="muted">{c.alumnos && formatearRut(c.alumnos.rut)} · {c.alumnos?.curso}</span></td>
+                          <td>{c.alumnos ? <>{c.alumnos.nombre}<br /><span className="muted">{formatearRut(c.alumnos.rut)} · {c.alumnos.curso}</span></> : <span className="muted">Sin alumno</span>}</td>
                           <td>{c.cantidad}</td>
                           <td>${c.monto.toLocaleString("es-CL")}</td>
                           <td><span className={`chip medio-${c.medio_pago}`}>{NOMBRE_MEDIO[c.medio_pago]}</span>{c.referencia && <><br /><span className="muted">#{c.referencia.split("__").pop()}</span></>}{c.mp_order_id && <><br /><span className="muted">auto ✅</span></>}</td>
@@ -110,13 +111,18 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
   let consulta = db()
     .from("compras")
-    .select("*, alumnos!inner(rut, nombre, curso)")
+    .select("*, alumnos(rut, nombre, curso)")
     .order("created_at", { ascending: false })
     .limit(100);
   const busqueda = q.trim();
   if (busqueda) {
     const limpio = busqueda.replace(/[^0-9kK]/g, "").toUpperCase();
-    if (/^\d{6,9}[0-9K]?$/.test(limpio)) consulta = consulta.ilike("alumnos.rut", `${limpio.slice(0, -1)}%`);
+    if (/^\d{6,9}[0-9K]?$/.test(limpio)) {
+      // Para filtrar por RUT se necesita unión interna con alumnos
+      consulta = db().from("compras").select("*, alumnos!inner(rut, nombre, curso)")
+        .order("created_at", { ascending: false }).limit(100)
+        .ilike("alumnos.rut", `${limpio.slice(0, -1)}%`);
+    }
     else consulta = consulta.ilike("comprador_email", `%${busqueda.replace(/[%_,()]/g, "")}%`);
   }
   const { data: compras } = await consulta;
@@ -134,29 +140,33 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
       <div className="card">
         <div className="total" style={{ marginTop: 0 }}>
-          <span>Entradas vendidas</span>
+          <span>🌐 Entradas online (con cartón)</span>
           <strong>{s.vendidas.toLocaleString("es-CL")}</strong>
         </div>
+        <div className="total" style={{ marginTop: 6 }}>
+          <span>🏫 Entradas presenciales (solo ingreso)</span>
+          <strong>{s.presenciales.toLocaleString("es-CL")}</strong>
+        </div>
         <span className="muted">
-          {(s.vendidas * 2).toLocaleString("es-CL")} personas · {s.reservadas} en proceso de pago · sin tope · ventas{" "}
+          {personasPermitidas.toLocaleString("es-CL")} personas en total · {s.reservadas} online en proceso de pago · sin tope · ventas online{" "}
           {config.ventasAbiertas ? "abiertas" : "cerradas"}
         </span>
       </div>
 
-      <PrecioAdmin precio={precio} />
+      <PrecioAdmin online={precio.online} presencial={precio.presencial} />
 
       <div className="stats">
         <div className="stat"><div className="v">${s.recaudado.toLocaleString("es-CL")}</div><div className="l">Recaudado (bruto)</div></div>
         {(["mercadopago", "efectivo", "pos"] as const).map((m) => (
           <div className="stat" key={m}>
             <div className="v">${(s.por_medio[m]?.monto ?? 0).toLocaleString("es-CL")}</div>
-            <div className="l">{NOMBRE_MEDIO[m]} · {s.por_medio[m]?.entradas ?? 0} entradas</div>
+            <div className="l">{NOMBRE_MEDIO[m]} · {s.por_medio[m]?.entradas ?? 0} {m === "mercadopago" ? "entradas con cartón" : "personas"}</div>
           </div>
         ))}
         <div className="stat"><div className="v">{s.alumnos}</div><div className="l">Alumnos con entradas</div></div>
         <div className="stat"><div className="v">{s.compras}</div><div className="l">Pagos aprobados</div></div>
         <div className="stat"><div className="v">{s.entregadas}</div><div className="l">Cartones entregados</div></div>
-        <div className="stat"><div className="v">{s.ingresados} / {s.vendidas * 2}</div><div className="l">Personas ingresadas</div></div>
+        <div className="stat"><div className="v">{s.ingresados} / {personasPermitidas}</div><div className="l">Personas ingresadas</div></div>
         <div className="stat"><div className="v">{s.pendientes}</div><div className="l">Compras pendientes</div></div>
         <div className="stat"><div className="v">{s.correos_fallidos}</div><div className="l">Correos sin enviar</div></div>
       </div>
@@ -191,17 +201,17 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <div className="tabla">
           <table>
             <thead>
-              <tr><th>Fecha</th><th>Alumno</th><th>Comprador</th><th>Cant.</th><th>Monto</th><th>Medio</th><th>Estado</th><th>Correo</th></tr>
+              <tr><th>Fecha</th><th>Alumno</th><th>Comprador</th><th>Cant.</th><th>Monto</th><th>Medio / tipo</th><th>Estado</th><th>Correo</th></tr>
             </thead>
             <tbody>
               {((compras || []) as FilaCompra[]).map((c) => (
                 <tr key={c.id}>
                   <td>{new Date(c.created_at).toLocaleString("es-CL", { timeZone: "America/Santiago", dateStyle: "short", timeStyle: "short" })}</td>
-                  <td>{c.alumnos?.nombre}<br /><span className="muted">{c.alumnos && formatearRut(c.alumnos.rut)} · {c.alumnos?.curso}</span></td>
+                  <td>{c.alumnos ? <>{c.alumnos.nombre}<br /><span className="muted">{formatearRut(c.alumnos.rut)} · {c.alumnos.curso}</span></> : <span className="muted">Sin alumno</span>}</td>
                   <td>{c.comprador_nombre}<br /><span className="muted">{c.comprador_email}</span></td>
                   <td>{c.cantidad}</td>
                   <td>${c.monto.toLocaleString("es-CL")}</td>
-                  <td><span className={`chip medio-${c.medio_pago}`}>{NOMBRE_MEDIO[c.medio_pago]}</span></td>
+                  <td><span className={`chip medio-${c.medio_pago}`}>{NOMBRE_MEDIO[c.medio_pago]}</span><br /><span className="muted">{c.tipo_entrada === "ingreso" ? "solo ingreso" : "con cartón"}</span></td>
                   <td><span className={`chip ${c.estado}`}>{c.estado}</span>{c.mp_payment_id && <><br /><span className="muted">MP {c.mp_payment_id}</span></>}</td>
                   <td>{c.estado !== "pagado" || !c.comprador_email ? "—" : c.email_enviado_at ? "✅" : <span title={c.email_error || ""}>❌</span>}</td>
                 </tr>

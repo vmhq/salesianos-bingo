@@ -13,6 +13,8 @@ export function db(): SupabaseClient {
   return cliente;
 }
 
+export type TipoEntrada = "carton" | "ingreso";
+
 export type Alumno = {
   id: string;
   rut: string;
@@ -25,13 +27,16 @@ export type ResumenAlumno = Alumno & {
   pagadas: number;
   entregadas: number;
   ingresados: number;
+  /** entradas presenciales (solo ingreso, 1 persona c/u) */
+  presenciales: number;
   emails: string | null;
   created_at: string;
 };
 
 export type Compra = {
   id: string;
-  alumno_id: string;
+  alumno_id: string | null;
+  tipo_entrada: TipoEntrada;
   cantidad: number;
   precio_unitario: number;
   monto: number;
@@ -53,7 +58,8 @@ export type Compra = {
   created_at: string;
 };
 
-export async function resumenPorId(alumnoId: string): Promise<ResumenAlumno | null> {
+export async function resumenPorId(alumnoId: string | null): Promise<ResumenAlumno | null> {
+  if (!alumnoId) return null;
   const { data, error } = await db().from("resumen_alumnos").select("*").eq("id", alumnoId).maybeSingle();
   if (error) throw error;
   return data as ResumenAlumno | null;
@@ -81,7 +87,7 @@ export async function registrarEvento(origen: string, paymentId: string | null, 
 }
 
 export type Estadisticas = {
-  vendidas: number; reservadas: number; recaudado: number; compras: number; alumnos: number;
+  vendidas: number; presenciales: number; reservadas: number; recaudado: number; compras: number; alumnos: number;
   entregadas: number; ingresados: number; correos_fallidos: number; pendientes: number; reembolsadas: number;
   por_medio: Partial<Record<MedioPago, { entradas: number; monto: number }>>;
   hoy_por_medio: Partial<Record<MedioPago, { entradas: number; monto: number; ventas: number }>>;

@@ -25,9 +25,9 @@ export default async function EntradaPage({ params }: { params: Promise<{ token:
           <span className="muted">RUT {formatearRut(alumno.rut)}</span>
         </p>
         <div className="stats">
-          <div className="stat"><div className="v">{alumno.pagadas}</div><div className="l">entradas pagadas</div></div>
+          <div className="stat"><div className="v">{alumno.pagadas}</div><div className="l">entradas con cartón</div></div>
           <div className="stat"><div className="v">{pendientes}</div><div className="l">cartones por retirar</div></div>
-          <div className="stat"><div className="v">{alumno.ingresados}/{alumno.pagadas * 2}</div><div className="l">personas ingresadas</div></div>
+          <div className="stat"><div className="v">{alumno.ingresados}/{alumno.pagadas * 2 + alumno.presenciales}</div><div className="l">personas ingresadas</div></div>
         </div>
         <p className="muted" style={{ marginTop: 16, marginBottom: 0 }}>
           Muestra este QR en la entrada. Cada entrada = 1 cartón para 2 personas.

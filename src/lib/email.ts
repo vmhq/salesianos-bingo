@@ -2,7 +2,7 @@ import "server-only";
 import QRCode from "qrcode";
 import { config } from "./config";
 import { formatearRut } from "./rut";
-import type { ResumenAlumno } from "./db";
+import type { ResumenAlumno, TipoEntrada } from "./db";
 
 export function urlEntrada(token: string) {
   return `${config.baseUrl}/entrada/${token}`;
@@ -22,6 +22,7 @@ export async function enviarCorreoEntrada(opts: {
   compradorNombre: string;
   alumno: ResumenAlumno;
   cantidadCompra: number;
+  tipo?: TipoEntrada;
   idempotencia: string;
 }) {
   const { alumno } = opts;
@@ -38,9 +39,10 @@ export async function enviarCorreoEntrada(opts: {
     <p style="margin:0 0 4px;font-size:18px"><strong>${esc(alumno.nombre)}</strong> · ${esc(alumno.curso)}</p>
     <p style="margin:0 0 16px;color:#555">RUT alumno: ${esc(formatearRut(alumno.rut))}</p>
     <div style="background:#f4f1ea;border-radius:12px;padding:14px;margin:0 0 16px">
-      <div style="font-size:14px;color:#555">Esta compra: <strong>${opts.cantidadCompra}</strong> entrada(s)</div>
-      <div style="font-size:20px;margin-top:6px">Total pagado con este QR: <strong>${alumno.pagadas}</strong> entrada(s)</div>
-      <div style="font-size:13px;color:#555;margin-top:6px">Cada entrada = 1 cartón para 2 personas</div>
+      <div style="font-size:14px;color:#555">Esta compra: <strong>${opts.cantidadCompra}</strong> ${opts.tipo === "ingreso" ? "entrada(s) presencial(es), solo ingreso (1 persona c/u, sin cartón)" : "entrada(s) con cartón"}</div>
+      ${alumno.pagadas > 0 ? `<div style="font-size:20px;margin-top:6px">Entradas con cartón: <strong>${alumno.pagadas}</strong> (1 cartón para 2 personas c/u)</div>` : ""}
+      ${alumno.presenciales > 0 ? `<div style="font-size:16px;margin-top:6px">Entradas presenciales: <strong>${alumno.presenciales}</strong> (1 persona c/u)</div>` : ""}
+      <div style="font-size:13px;color:#555;margin-top:6px">Personas que pueden ingresar con este QR: <strong>${alumno.pagadas * 2 + alumno.presenciales}</strong></div>
     </div>
     ${ev.fecha ? `<p style="margin:0 0 4px">📅 ${esc(ev.fecha)}</p>` : ""}
     ${ev.lugar ? `<p style="margin:0 0 16px">📍 ${esc(ev.lugar)}</p>` : ""}
@@ -63,7 +65,7 @@ export async function enviarCorreoEntrada(opts: {
       ...(config.emailReplyTo() ? { reply_to: config.emailReplyTo() } : {}),
       subject: `Tu entrada para ${ev.nombre} – ${alumno.nombre}`,
       html,
-      text: `Pago confirmado. Alumno: ${alumno.nombre} (${formatearRut(alumno.rut)}). Total entradas pagadas: ${alumno.pagadas}. Tu QR: ${link}`,
+      text: `Pago confirmado. Alumno: ${alumno.nombre} (${formatearRut(alumno.rut)}). Entradas con cartón: ${alumno.pagadas}. Personas que pueden ingresar: ${alumno.pagadas * 2 + alumno.presenciales}. Tu QR: ${link}`,
       attachments: [{ filename: "entrada-qr.png", content: png.toString("base64"), content_id: "qr-entrada" }],
     }),
     signal: AbortSignal.timeout(15000),

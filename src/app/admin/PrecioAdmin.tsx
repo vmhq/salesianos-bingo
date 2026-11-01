@@ -2,10 +2,17 @@
 
 import { useState } from "react";
 
-export default function PrecioAdmin({ precio }: { precio: number }) {
-  const [valor, setValor] = useState(String(precio));
-  const [actual, setActual] = useState(precio);
-  const [msg, setMsg] = useState<{ tipo: "exito" | "error"; texto: string } | null>(null);
+type Tipo = "online" | "presencial";
+
+const INFO: Record<Tipo, { titulo: string; detalle: string }> = {
+  online: { titulo: "🌐 Entrada online", detalle: "Con cartón · 2 personas · se paga en la web con Mercado Pago" },
+  presencial: { titulo: "🏫 Entrada presencial", detalle: "Solo ingreso, sin cartón · 1 persona · efectivo o POS" },
+};
+
+function CampoPrecio({ tipo, inicial }: { tipo: Tipo; inicial: number }) {
+  const [valor, setValor] = useState(String(inicial));
+  const [actual, setActual] = useState(inicial);
+  const [msg, setMsg] = useState<{ clase: "exito" | "error"; texto: string } | null>(null);
   const [guardando, setGuardando] = useState(false);
 
   const nuevo = Number(valor.replace(/\D/g, ""));
@@ -14,38 +21,47 @@ export default function PrecioAdmin({ precio }: { precio: number }) {
   async function guardar(e: React.FormEvent) {
     e.preventDefault();
     if (!cambio) return;
-    if (!confirm(`¿Cambiar el precio de $${actual.toLocaleString("es-CL")} a $${nuevo.toLocaleString("es-CL")}?`)) return;
+    if (!confirm(`¿Cambiar el precio ${tipo} de $${actual.toLocaleString("es-CL")} a $${nuevo.toLocaleString("es-CL")}?`)) return;
     setGuardando(true); setMsg(null);
     try {
       const r = await fetch("/api/admin/precio", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ precio: nuevo }),
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tipo, precio: nuevo }),
       });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "Error");
       setActual(d.precio);
-      setMsg({ tipo: "exito", texto: `✅ Precio actualizado a $${d.precio.toLocaleString("es-CL")}` });
+      setMsg({ clase: "exito", texto: `✅ Actualizado a $${d.precio.toLocaleString("es-CL")}` });
     } catch (err) {
-      setMsg({ tipo: "error", texto: err instanceof Error ? err.message : "Error" });
+      setMsg({ clase: "error", texto: err instanceof Error ? err.message : "Error" });
     } finally {
       setGuardando(false);
     }
   }
 
   return (
-    <form className="card" onSubmit={guardar}>
-      <h2>💲 Precio de la entrada</h2>
-      <p className="muted" style={{ marginBottom: 4 }}>
-        Precio actual: <strong>${actual.toLocaleString("es-CL")}</strong> (1 cartón = 2 personas)
-      </p>
-      <label htmlFor="precio">Nuevo precio (CLP)</label>
+    <form onSubmit={guardar}>
+      <label htmlFor={`precio-${tipo}`}>{INFO[tipo].titulo}: <span className="muted">${actual.toLocaleString("es-CL")}</span></label>
+      <p className="muted" style={{ margin: "0 0 6px", fontSize: "0.85rem" }}>{INFO[tipo].detalle}</p>
       <div style={{ display: "flex", gap: 8 }}>
-        <input id="precio" inputMode="numeric" value={valor} onChange={(e) => setValor(e.target.value)} />
+        <input id={`precio-${tipo}`} inputMode="numeric" value={valor} onChange={(e) => setValor(e.target.value)} />
         <button className="btn pequeno" disabled={!cambio || guardando}>{guardando ? "Guardando…" : "Guardar"}</button>
       </div>
-      {msg && <div className={msg.tipo}>{msg.texto}</div>}
-      <p className="muted" style={{ marginTop: 12, marginBottom: 0, fontSize: "0.85rem" }}>
-        Aplica a las compras nuevas desde ahora. Los pagos ya iniciados se cobran con el precio que tenían.
-      </p>
+      {msg && <div className={msg.clase}>{msg.texto}</div>}
     </form>
+  );
+}
+
+export default function PrecioAdmin({ online, presencial }: { online: number; presencial: number }) {
+  return (
+    <div className="card">
+      <h2>💲 Precios</h2>
+      <div className="fila">
+        <CampoPrecio tipo="online" inicial={online} />
+        <CampoPrecio tipo="presencial" inicial={presencial} />
+      </div>
+      <p className="muted" style={{ marginTop: 12, marginBottom: 0, fontSize: "0.85rem" }}>
+        Los cambios aplican a las compras nuevas. Los pagos ya iniciados se cobran con el precio que tenían.
+      </p>
+    </div>
   );
 }

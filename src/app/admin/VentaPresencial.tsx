@@ -5,13 +5,16 @@ import { useRouter } from "next/navigation";
 import { formatearRut, normalizarRut } from "@/lib/rut";
 import TerminalPoint from "./TerminalPoint";
 
+/**
+ * Venta presencial: SOLO INGRESO (sin cartón), 1 persona por entrada.
+ * RUT del alumno opcional. Por defecto el ingreso se marca al pagar.
+ */
 type Medio = "point" | "efectivo" | "pos";
 
 type Resultado = {
-  duplicado?: boolean; monto: number; pagadas: number; entregadas: number;
+  duplicado?: boolean; monto: number; cantidad: number; ingresar: boolean; medio: Medio;
   correo: "enviado" | "sin_correo" | "error" | "ya_registrada";
   alumno: { nombre: string; curso: string; rut: string } | null;
-  medio: Medio; cantidad: number; entregar: boolean;
 };
 
 type Cobro = { compraId: string; monto: number; estado: string; aviso?: string };
@@ -27,13 +30,12 @@ export default function VentaPresencial({ precio }: { precio: number }) {
   const [medio, setMedio] = useState<Medio>("point");
   const [terminal, setTerminal] = useState("");
   const [cantidad, setCantidad] = useState(1);
-  const [entregar, setEntregar] = useState(true);
+  const [ingresar, setIngresar] = useState(true);
+  const [conAlumno, setConAlumno] = useState(false);
   const [rut, setRut] = useState("");
   const [nombre, setNombre] = useState("");
   const [curso, setCurso] = useState("");
-  const [comprador, setComprador] = useState("");
   const [email, setEmail] = useState("");
-  const [telefono, setTelefono] = useState("");
   const [referencia, setReferencia] = useState("");
   const [infoRut, setInfoRut] = useState("");
   const [puesto, setPuesto] = useState("");
@@ -46,10 +48,12 @@ export default function VentaPresencial({ precio }: { precio: number }) {
   useEffect(() => setPuesto(leer("bingo_puesto")), []);
   useEffect(() => () => { if (sondeo.current) clearInterval(sondeo.current); }, []);
 
+  const total = cantidad * precio;
+
   async function buscarRut() {
     setInfoRut("");
-    const n = normalizarRut(rut);
     if (!rut) return;
+    const n = normalizarRut(rut);
     if (!n) { setInfoRut("⚠️ RUT no válido"); return; }
     setRut(formatearRut(n));
     try {
@@ -60,7 +64,7 @@ export default function VentaPresencial({ precio }: { precio: number }) {
       if (d.alumno) {
         if (!nombre) setNombre(d.alumno.nombre);
         if (!curso) setCurso(d.alumno.curso);
-        setInfoRut(`Ya registrado: ${d.alumno.nombre} (${d.alumno.curso}) · ${d.alumno.pagadas} pagadas · ${d.alumno.entregadas} entregadas`);
+        setInfoRut(`Ya registrado: ${d.alumno.nombre} (${d.alumno.curso})`);
       } else {
         setInfoRut("Alumno nuevo");
       }
@@ -68,15 +72,19 @@ export default function VentaPresencial({ precio }: { precio: number }) {
   }
 
   function datosBase() {
-    return { id, rut, alumnoNombre: nombre, curso, cantidad, entregar, puesto, compradorNombre: comprador, email: email.trim(), telefono };
+    const usarAlumno = conAlumno && rut.trim() !== "";
+    return {
+      id, cantidad, ingresar, puesto,
+      rut: usarAlumno ? rut : "", alumnoNombre: usarAlumno ? nombre : "", curso: usarAlumno ? curso : "",
+      email: usarAlumno ? email.trim() : "",
+    };
   }
 
   async function enviar(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
-    if (!normalizarRut(rut)) { setError("El RUT del alumno no es válido."); return; }
+    if (conAlumno && rut && !normalizarRut(rut)) { setError("El RUT del alumno no es válido (o desmarca “Asociar a un alumno”)."); return; }
     if (medio === "point" && !terminal) { setError("Elige el POS Point de esta caja."); return; }
-    const total = cantidad * precio;
 
     if (medio === "point") {
       setEnviando(true);
@@ -98,8 +106,8 @@ export default function VentaPresencial({ precio }: { precio: number }) {
       return;
     }
 
-    const texto = `¿Registrar ${cantidad} entrada(s) por $${total.toLocaleString("es-CL")} en ${medio === "pos" ? "POS (manual)" : "EFECTIVO"}?` +
-      (entregar ? `\nSe marcarán ${cantidad} cartón(es) como entregados.` : "");
+    const texto = `¿Registrar ${cantidad} entrada(s) presencial(es) por $${total.toLocaleString("es-CL")} en ${medio === "pos" ? "POS (manual)" : "EFECTIVO"}?` +
+      (ingresar ? `\nSe marcará el ingreso de ${cantidad} persona(s).` : "");
     if (!confirm(texto)) return;
     setEnviando(true);
     try {
@@ -109,7 +117,7 @@ export default function VentaPresencial({ precio }: { precio: number }) {
       });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "Error");
-      setRes({ ...d, medio, cantidad, entregar });
+      setRes({ ...d, medio, cantidad, ingresar });
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error inesperado. Revisa la conexión y reintenta (no se duplicará).");
@@ -166,8 +174,8 @@ export default function VentaPresencial({ precio }: { precio: number }) {
   function nuevaVenta() {
     if (sondeo.current) clearInterval(sondeo.current);
     setId(crypto.randomUUID());
-    setRut(""); setNombre(""); setCurso(""); setComprador(""); setEmail(""); setTelefono(""); setReferencia(""); setInfoRut("");
-    setCantidad(1); setEntregar(true); setRes(null); setCobro(null); setError("");
+    setRut(""); setNombre(""); setCurso(""); setEmail(""); setReferencia(""); setInfoRut("");
+    setCantidad(1); setIngresar(true); setConAlumno(false); setRes(null); setCobro(null); setError("");
   }
 
   if (res) {
@@ -182,16 +190,15 @@ export default function VentaPresencial({ precio }: { precio: number }) {
             </>
           )}
           <div style={{ marginTop: 10, fontSize: "1.1rem" }}>
-            {res.cantidad} entrada(s) · <strong>${res.monto.toLocaleString("es-CL")}</strong> · {NOMBRE[res.medio]}
+            {res.cantidad} entrada(s) presencial(es) · <strong>${res.monto.toLocaleString("es-CL")}</strong> · {NOMBRE[res.medio]}
           </div>
-          <div style={{ marginTop: 6 }}>
-            Total del alumno: <strong>{res.pagadas}</strong> pagadas · <strong>{res.entregadas}</strong> entregadas
-          </div>
-          {res.entregar && !res.duplicado && (
-            <div className="exito" style={{ marginTop: 12 }}>🎟️ Entrega {res.cantidad} cartón(es) ahora</div>
+          {res.ingresar && !res.duplicado ? (
+            <div className="exito" style={{ marginTop: 12 }}>👥 Pueden ingresar {res.cantidad} persona(s) · sin cartón</div>
+          ) : !res.duplicado && (
+            <div className="aviso" style={{ marginTop: 12 }}>Ingreso NO marcado: {res.alumno ? "deberán pasar por el escáner con el RUT o QR del alumno." : "márcalo en la puerta."}</div>
           )}
           {res.correo === "enviado" && <div className="exito">📩 QR enviado por correo</div>}
-          {res.correo === "error" && <div className="aviso">El correo aún no se envía. Se reintentará con “Conciliar”.</div>}
+          {res.correo === "error" && <div className="aviso">El correo aún no se envía.</div>}
         </div>
         <button className="btn" onClick={nuevaVenta}>➕ Nueva venta</button>
       </div>
@@ -212,7 +219,7 @@ export default function VentaPresencial({ precio }: { precio: number }) {
                   : cobro.estado === "cancelacion_solicitada" ? "Cancelación solicitada, esperando al POS…"
                   : "Enviando cobro al POS…"}
               </div>
-              <div style={{ marginTop: 8 }}>{nombre} · {cantidad} entrada(s)</div>
+              <div style={{ marginTop: 8 }}>{cantidad} entrada(s) presencial(es){conAlumno && nombre ? ` · ${nombre}` : ""}</div>
               {cobro.estado === "esperando" && (
                 <p style={{ marginTop: 10, marginBottom: 0 }}>Si el cobro no aparece en el POS, presiona <strong>Actualizar</strong> o el <strong>botón verde</strong> del terminal.</p>
               )}
@@ -225,8 +232,8 @@ export default function VentaPresencial({ precio }: { precio: number }) {
               </div>
               <div>
                 {cobro.estado === "error_monto"
-                  ? "El monto cobrado no coincide. Revisa el panel antes de entregar cartones."
-                  : "No se registró ninguna venta. Puedes reintentar o elegir otro medio de pago."}
+                  ? "El monto cobrado no coincide. Revisa el panel antes de dejar ingresar."
+                  : "No se registró ninguna venta. Puedes reintentar o cobrar en efectivo."}
               </div>
             </>
           )}
@@ -247,6 +254,9 @@ export default function VentaPresencial({ precio }: { precio: number }) {
   return (
     <form className="card" onSubmit={enviar}>
       <h2>🧾 Venta presencial</h2>
+      <p className="muted" style={{ marginTop: -6 }}>
+        Solo ingreso, <strong>sin cartón</strong> · 1 persona por entrada · <strong>${precio.toLocaleString("es-CL")}</strong> c/u
+      </p>
 
       <label>Medio de pago</label>
       <div className="acciones">
@@ -255,57 +265,49 @@ export default function VentaPresencial({ precio }: { precio: number }) {
       </div>
       {medio === "point" && <TerminalPoint valor={terminal} onCambio={setTerminal} />}
 
-      <label htmlFor="vp-rut">RUT del alumno</label>
-      <input id="vp-rut" required value={rut} onChange={(e) => setRut(e.target.value)} onBlur={buscarRut} placeholder="12.345.678-9" autoComplete="off" />
-      {infoRut && <p className="muted" style={{ marginTop: 6, marginBottom: 0 }}>{infoRut}</p>}
-
-      <div className="fila">
-        <div>
-          <label htmlFor="vp-nombre">Nombre del alumno</label>
-          <input id="vp-nombre" required minLength={3} maxLength={100} value={nombre} onChange={(e) => setNombre(e.target.value)} />
-        </div>
-        <div>
-          <label htmlFor="vp-curso">Curso</label>
-          <input id="vp-curso" required maxLength={40} value={curso} onChange={(e) => setCurso(e.target.value)} placeholder="Ej: 3° Medio B" />
-        </div>
-      </div>
-
-      <div className="fila">
-        <div>
-          <label htmlFor="vp-comprador">Nombre de quien paga (opcional)</label>
-          <input id="vp-comprador" maxLength={100} value={comprador} onChange={(e) => setComprador(e.target.value)} />
-        </div>
-        <div>
-          <label htmlFor="vp-email">Correo para enviar el QR (opcional)</label>
-          <input id="vp-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Si lo dejas vacío, no se envía correo" />
-        </div>
-      </div>
-
-      <div className="fila">
-        <div>
-          <label htmlFor="vp-tel">Teléfono (opcional)</label>
-          <input id="vp-tel" type="tel" maxLength={20} value={telefono} onChange={(e) => setTelefono(e.target.value)} />
-        </div>
-        {medio === "pos" && (
-          <div>
-            <label htmlFor="vp-ref">N° de comprobante POS (opcional)</label>
-            <input id="vp-ref" maxLength={60} value={referencia} onChange={(e) => setReferencia(e.target.value)} />
-          </div>
-        )}
-      </div>
-
-      <label>Cantidad de entradas (cada entrada = 1 cartón para 2 personas)</label>
+      <label>Cantidad de entradas (1 entrada = 1 persona)</label>
       <div className="contador">
         <button type="button" onClick={() => setCantidad((c) => Math.max(1, c - 1))}>−</button>
         <output>{cantidad}</output>
-        <button type="button" onClick={() => setCantidad((c) => Math.min(50, c + 1))}>+</button>
-        <span className="muted">{cantidad} {cantidad === 1 ? "cartón" : "cartones"} · {cantidad * 2} personas</span>
+        <button type="button" onClick={() => setCantidad((c) => Math.min(100, c + 1))}>+</button>
+        <span className="muted">{cantidad} {cantidad === 1 ? "persona" : "personas"} · sin cartón</span>
       </div>
 
       <label style={{ display: "flex", alignItems: "center", gap: 10, fontWeight: 600, marginTop: 16 }}>
-        <input type="checkbox" checked={entregar} onChange={(e) => setEntregar(e.target.checked)} style={{ width: 22, height: 22 }} />
-        Entregar los cartones {medio === "point" ? "apenas se apruebe el pago" : "ahora"}
+        <input type="checkbox" checked={ingresar} onChange={(e) => setIngresar(e.target.checked)} style={{ width: 22, height: 22 }} />
+        Marcar el ingreso {medio === "point" ? "apenas se apruebe el pago" : "ahora"}
       </label>
+
+      <label style={{ display: "flex", alignItems: "center", gap: 10, fontWeight: 600, marginTop: 12 }}>
+        <input type="checkbox" checked={conAlumno} onChange={(e) => setConAlumno(e.target.checked)} style={{ width: 22, height: 22 }} />
+        Asociar a un alumno (opcional)
+      </label>
+      {conAlumno && (
+        <>
+          <label htmlFor="vp-rut">RUT del alumno</label>
+          <input id="vp-rut" value={rut} onChange={(e) => setRut(e.target.value)} onBlur={buscarRut} placeholder="12.345.678-9" autoComplete="off" />
+          {infoRut && <p className="muted" style={{ marginTop: 6, marginBottom: 0 }}>{infoRut}</p>}
+          <div className="fila">
+            <div>
+              <label htmlFor="vp-nombre">Nombre del alumno</label>
+              <input id="vp-nombre" maxLength={100} value={nombre} onChange={(e) => setNombre(e.target.value)} />
+            </div>
+            <div>
+              <label htmlFor="vp-curso">Curso</label>
+              <input id="vp-curso" maxLength={40} value={curso} onChange={(e) => setCurso(e.target.value)} placeholder="Ej: 3° Medio B" />
+            </div>
+          </div>
+          <label htmlFor="vp-email">Correo para enviar el QR del alumno (opcional)</label>
+          <input id="vp-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Útil si no marcas el ingreso ahora" />
+        </>
+      )}
+
+      {medio === "pos" && (
+        <>
+          <label htmlFor="vp-ref">N° de comprobante POS (opcional)</label>
+          <input id="vp-ref" maxLength={60} value={referencia} onChange={(e) => setReferencia(e.target.value)} />
+        </>
+      )}
 
       <label htmlFor="vp-puesto">Caja / persona que registra</label>
       <input id="vp-puesto" value={puesto} placeholder="Ej: Caja 1 - Ana" maxLength={30}
@@ -313,7 +315,7 @@ export default function VentaPresencial({ precio }: { precio: number }) {
 
       <div className="total">
         <span>Total a cobrar</span>
-        <strong>${(cantidad * precio).toLocaleString("es-CL")}</strong>
+        <strong>${total.toLocaleString("es-CL")}</strong>
       </div>
 
       {error && <div className="error">{error}</div>}

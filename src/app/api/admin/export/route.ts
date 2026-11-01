@@ -15,15 +15,15 @@ export async function GET() {
   const filas: ResumenAlumno[] = [];
   for (let desde = 0; ; desde += 1000) {
     const { data, error } = await db().from("resumen_alumnos").select("*")
-      .gt("pagadas", 0).order("nombre").range(desde, desde + 999);
+      .or("pagadas.gt.0,presenciales.gt.0").order("nombre").range(desde, desde + 999);
     if (error) return new Response(error.message, { status: 500 });
     filas.push(...(data as ResumenAlumno[]));
     if (!data || data.length < 1000) break;
   }
 
-  const encabezado = ["RUT", "Alumno", "Curso", "Pagadas", "Cartones entregados", "Cartones pendientes", "Personas permitidas", "Personas ingresadas", "Correos", "Codigo QR (ultimos 6)"];
+  const encabezado = ["RUT", "Alumno", "Curso", "Entradas online (carton)", "Cartones entregados", "Cartones pendientes", "Entradas presenciales", "Personas permitidas", "Personas ingresadas", "Correos", "Codigo QR (ultimos 6)"];
   const lineas = filas.map((a) =>
-    [formatearRut(a.rut), a.nombre, a.curso, a.pagadas, a.entregadas, a.pagadas - a.entregadas, a.pagadas * 2, a.ingresados, a.emails, a.qr_token.slice(-6)]
+    [formatearRut(a.rut), a.nombre, a.curso, a.pagadas, a.entregadas, a.pagadas - a.entregadas, a.presenciales, a.pagadas * 2 + a.presenciales, a.ingresados, a.emails, a.qr_token.slice(-6)]
       .map(csv).join(";"),
   );
   const contenido = "﻿" + [encabezado.join(";"), ...lineas].join("\n");

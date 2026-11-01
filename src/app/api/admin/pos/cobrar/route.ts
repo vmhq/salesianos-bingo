@@ -11,14 +11,14 @@ export const dynamic = "force-dynamic";
 const Esquema = z.object({
   id: z.uuid(),
   terminalId: z.string().trim().min(5).max(100),
-  rut: z.string().min(3).max(20),
-  alumnoNombre: z.string().trim().min(3).max(100),
-  curso: z.string().trim().min(1).max(40),
+  rut: z.string().trim().max(20).optional().default(""),
+  alumnoNombre: z.string().trim().max(100).optional().default(""),
+  curso: z.string().trim().max(40).optional().default(""),
   compradorNombre: z.string().trim().max(100).optional().default(""),
   email: z.union([z.literal(""), z.string().trim().toLowerCase().pipe(z.email())]).optional().default(""),
   telefono: z.string().trim().max(20).optional().default(""),
-  cantidad: z.coerce.number().int().min(1).max(50),
-  entregar: z.boolean(),
+  cantidad: z.coerce.number().int().min(1).max(100),
+  ingresar: z.boolean(),
   puesto: z.string().trim().max(30).optional().default(""),
 });
 
@@ -30,14 +30,18 @@ export async function POST(req: Request) {
   } catch {
     return NextResponse.json({ error: "Revisa los datos del formulario y el POS seleccionado." }, { status: 400 });
   }
-  const rut = normalizarRut(d.rut);
-  if (!rut) return NextResponse.json({ error: "El RUT del alumno no es válido." }, { status: 400 });
+  let rut = "";
+  if (d.rut) {
+    const n = normalizarRut(d.rut);
+    if (!n) return NextResponse.json({ error: "El RUT del alumno no es válido (o déjalo vacío)." }, { status: 400 });
+    rut = n;
+  }
 
-  const precio = await precioActual();
+  const precio = await precioActual("presencial");
   const { data, error } = await db().rpc("crear_compra_pos", {
     p_compra_id: d.id, p_rut: rut, p_alumno_nombre: d.alumnoNombre, p_curso: d.curso,
-    p_cantidad: d.cantidad, p_precio: precio, p_comprador_nombre: d.compradorNombre || d.alumnoNombre,
-    p_email: d.email, p_telefono: d.telefono, p_staff: `admin${d.puesto ? `:${d.puesto}` : ""}`, p_entregar: d.entregar,
+    p_cantidad: d.cantidad, p_precio: precio, p_comprador_nombre: d.compradorNombre,
+    p_email: rut ? d.email : "", p_telefono: d.telefono, p_staff: `admin${d.puesto ? `:${d.puesto}` : ""}`, p_ingresar: d.ingresar,
   });
   if (error) {
     console.error("crear_compra_pos", error);
@@ -53,7 +57,7 @@ export async function POST(req: Request) {
     const orden = await crearOrdenPoint({
       compra: compra!,
       terminalId: d.terminalId,
-      descripcion: `Bingo: ${d.cantidad} entrada(s) - ${d.alumnoNombre}`,
+      descripcion: `Bingo: ${d.cantidad} entrada(s) presencial(es)${d.alumnoNombre ? ` - ${d.alumnoNombre}` : ""}`,
     });
     await db().from("compras").update({ mp_order_id: orden.id, referencia: d.terminalId }).eq("id", fila.compra_id);
     return NextResponse.json({ ok: true, compraId: fila.compra_id, orderId: orden.id, monto: compra!.monto });
