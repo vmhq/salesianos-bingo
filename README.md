@@ -13,7 +13,7 @@ Ver [PLAN.md](PLAN.md) para la arquitectura y las medidas contra fallos.
 1. **Supabase**: aplicar `supabase/migrations/0001_esquema.sql` (ya aplicado en el proyecto `salesianos-bingo`).
 2. **Vercel**: variables de entorno según `.env.example`.
 3. **Mercado Pago** → *Tus integraciones* → tu app → **Webhooks**:
-   - URL: `https://<tu-dominio>/api/webhooks/mercadopago`
+   - URL: `https://bingosdb.vmhq.cl/api/webhooks/mercadopago` (obligatorio: es la única vía de avisos)
    - Evento: **Pagos**
    - Copia la *clave secreta* en `MP_WEBHOOK_SECRET`.
 4. **Resend**: verifica tu dominio y usa un remitente de ese dominio en `EMAIL_FROM`

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { config } from "@/lib/config";
-import { registrarEvento } from "@/lib/db";
+import { db, registrarEvento } from "@/lib/db";
 import { validarFirmaMP } from "@/lib/firma";
 import { procesarPaymentId } from "@/lib/pagos";
 
@@ -36,7 +36,19 @@ export async function POST(req: Request) {
       secret,
     });
     if (!valida) {
-      await registrarEvento("webhook", dataId, "firma_invalida");
+      // Si el pago ya está registrado, es un aviso duplicado: se responde 200 sin alarma.
+      const { data: existente } = await db()
+        .from("compras").select("id").eq("mp_payment_id", dataId).maybeSingle();
+      if (existente) return NextResponse.json({ ok: true, resultado: "ya_registrado" });
+
+      // Diagnóstico (sin datos secretos) para entender el origen del aviso
+      await registrarEvento("webhook", dataId, "firma_invalida", {
+        tiene_firma: !!req.headers.get("x-signature"),
+        tiene_request_id: !!req.headers.get("x-request-id"),
+        query: [...url.searchParams.keys()],
+        tipo,
+        user_agent: req.headers.get("user-agent")?.slice(0, 80) || null,
+      });
       return NextResponse.json({ error: "firma inválida" }, { status: 401 });
     }
   }

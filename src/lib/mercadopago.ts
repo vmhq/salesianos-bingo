@@ -60,7 +60,9 @@ export async function crearPreferencia(opts: {
     external_reference: opts.compraId,
     metadata: { compra_id: opts.compraId, rut: opts.rut },
     back_urls: { success: retorno, failure: retorno, pending: retorno },
-    ...(esHttps ? { auto_return: "approved", notification_url: `${base}/api/webhooks/mercadopago` } : {}),
+    // Los avisos llegan por el webhook configurado en el panel de Mercado Pago (firmado).
+    // No se usa notification_url aquí para evitar avisos duplicados sin firma válida.
+    ...(esHttps ? { auto_return: "approved" } : {}),
     payment_methods: {
       excluded_payment_types: [{ id: "ticket" }, { id: "atm" }],
       installments: 1,
