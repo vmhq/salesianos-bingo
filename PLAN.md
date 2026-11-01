@@ -41,3 +41,10 @@
 6. **Tú:** pegar las claves secretas en Vercel (ver README), configurar webhook en MP, verificar dominio en Resend.
 7. Prueba general con compras reales de $1.000 y escaneo desde 2 celulares.
 8. Antes del evento: subir precio real, exportar CSV de respaldo.
+
+## Venta presencial (efectivo y POS)
+- Pestaña **Venta presencial** en `/admin`: RUT, alumno, curso, correo opcional, cantidad, medio (efectivo/POS, con N° de comprobante).
+- Se registra como compra **pagada** (`medio_pago`), con opción de **marcar los cartones como entregados** en el mismo paso.
+- Si hay correo, se envía el mismo QR del alumno (sirve para todas sus entradas).
+- El formulario genera un id único: un doble clic o reintento **no duplica** la venta.
+- **Caja de hoy**: totales de efectivo, POS y Mercado Pago del día (hora de Chile) para cuadrar al cierre.

@@ -35,7 +35,7 @@ export type Compra = {
   precio_unitario: number;
   monto: number;
   comprador_nombre: string;
-  comprador_email: string;
+  comprador_email: string | null;
   comprador_telefono: string | null;
   estado: "pendiente" | "pagado" | "rechazado" | "expirado" | "reembolsado";
   mp_preference_id: string | null;
@@ -44,6 +44,9 @@ export type Compra = {
   pagado_at: string | null;
   email_enviado_at: string | null;
   email_error: string | null;
+  medio_pago: "mercadopago" | "efectivo" | "pos";
+  referencia: string | null;
+  registrado_por: string | null;
   created_at: string;
 };
 
@@ -77,7 +80,12 @@ export async function registrarEvento(origen: string, paymentId: string | null, 
 export type Estadisticas = {
   vendidas: number; reservadas: number; recaudado: number; compras: number; alumnos: number;
   entregadas: number; correos_fallidos: number; pendientes: number; reembolsadas: number;
+  por_medio: Partial<Record<MedioPago, { entradas: number; monto: number }>>;
+  hoy_por_medio: Partial<Record<MedioPago, { entradas: number; monto: number; ventas: number }>>;
 };
+
+export type MedioPago = "mercadopago" | "efectivo" | "pos";
+export const NOMBRE_MEDIO: Record<MedioPago, string> = { mercadopago: "Mercado Pago", efectivo: "Efectivo", pos: "POS" };
 
 export async function estadisticas(reservaMin: number): Promise<Estadisticas> {
   const { data, error } = await db().rpc("estadisticas", { p_reserva_min: reservaMin });

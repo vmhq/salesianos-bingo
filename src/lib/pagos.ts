@@ -16,7 +16,7 @@ export async function obtenerCompra(id: string): Promise<Compra | null> {
 export async function enviarCorreoCompra(compraId: string): Promise<boolean> {
   try {
     const compra = await obtenerCompra(compraId);
-    if (!compra || compra.estado !== "pagado") return false;
+    if (!compra || compra.estado !== "pagado" || !compra.comprador_email) return false;
     const alumno = await resumenPorId(compra.alumno_id);
     if (!alumno) return false;
     await enviarCorreoEntrada({
@@ -120,7 +120,7 @@ export async function conciliarTodo(): Promise<{ revisadas: number; correos: num
   }
 
   const { data: sinCorreo } = await db()
-    .from("compras").select("id").eq("estado", "pagado").is("email_enviado_at", null).limit(200);
+    .from("compras").select("id").eq("estado", "pagado").is("email_enviado_at", null).not("comprador_email", "is", null).limit(200);
   let correos = 0;
   for (const c of sinCorreo || []) if (await enviarCorreoCompra(c.id)) correos++;
 

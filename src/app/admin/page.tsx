@@ -1,23 +1,106 @@
 import Link from "next/link";
 import { config } from "@/lib/config";
-import { db, estadisticas, type Compra } from "@/lib/db";
+import { db, estadisticas, NOMBRE_MEDIO, type Compra } from "@/lib/db";
 import { formatearRut } from "@/lib/rut";
 import { rolActual } from "@/lib/sesion";
 import Login from "../Login";
 import AccionesAdmin from "./AccionesAdmin";
 import PrecioAdmin from "./PrecioAdmin";
+import VentaPresencial from "./VentaPresencial";
 import { precioActual } from "@/lib/precio";
 
 export const dynamic = "force-dynamic";
 
+/** Medianoche de hoy en Chile (respeta horario de verano/invierno) */
+function inicioDiaSantiago(): Date {
+  const partes = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit", timeZoneName: "longOffset",
+    }).formatToParts(new Date()).map((p) => [p.type, p.value]),
+  );
+  const offset = (partes.timeZoneName || "GMT-03:00").replace("GMT", "") || "+00:00";
+  return new Date(`${partes.year}-${partes.month}-${partes.day}T00:00:00${offset}`);
+}
+
 type FilaCompra = Compra & { alumnos: { rut: string; nombre: string; curso: string } | null };
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ q?: string; tab?: string }> }) {
   const rol = await rolActual();
   if (rol !== "admin") return <Login titulo="Panel de administración" />;
 
-  const { q = "" } = await searchParams;
+  const { q = "", tab } = await searchParams;
   const [s, precio] = await Promise.all([estadisticas(config.reservaMin), precioActual()]);
+  const encabezado = (
+    <>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <h1>Panel · {config.evento.nombre}</h1>
+        <div className="acciones">
+          <Link className="btn sec pequeno" href="/staff">Ir al escáner</Link>
+        </div>
+      </div>
+      <nav className="pestanas">
+        <Link href="/admin" className={tab !== "presencial" ? "activa" : ""}>📊 Resumen</Link>
+        <Link href="/admin?tab=presencial" className={tab === "presencial" ? "activa" : ""}>🧾 Venta presencial</Link>
+      </nav>
+    </>
+  );
+
+  if (tab === "presencial") {
+    const inicioHoy = inicioDiaSantiago();
+    const { data: ventasHoy } = await db()
+      .from("compras")
+      .select("*, alumnos!inner(rut, nombre, curso)")
+      .in("medio_pago", ["efectivo", "pos"])
+      .gte("pagado_at", inicioHoy.toISOString())
+      .order("pagado_at", { ascending: false })
+      .limit(200);
+    const hoy = s.hoy_por_medio;
+    const ef = hoy.efectivo ?? { entradas: 0, monto: 0, ventas: 0 };
+    const pos = hoy.pos ?? { entradas: 0, monto: 0, ventas: 0 };
+    const mp = hoy.mercadopago ?? { entradas: 0, monto: 0, ventas: 0 };
+
+    return (
+      <main className="ancho">
+        {encabezado}
+        <div className="dos-columnas">
+          <VentaPresencial precio={precio} />
+          <div>
+            <div className="card">
+              <h2>💰 Caja de hoy</h2>
+              <div className="stats">
+                <div className="stat"><div className="v">${ef.monto.toLocaleString("es-CL")}</div><div className="l">💵 Efectivo · {ef.entradas} entradas · {ef.ventas} ventas</div></div>
+                <div className="stat"><div className="v">${pos.monto.toLocaleString("es-CL")}</div><div className="l">💳 POS · {pos.entradas} entradas · {pos.ventas} ventas</div></div>
+                <div className="stat"><div className="v">${mp.monto.toLocaleString("es-CL")}</div><div className="l">🌐 Mercado Pago hoy · {mp.entradas} entradas</div></div>
+              </div>
+              <p className="muted" style={{ marginTop: 12, marginBottom: 0, fontSize: "0.85rem" }}>
+                Precio actual: ${precio.toLocaleString("es-CL")}. Usa el efectivo de esta tarjeta para cuadrar la caja al cierre.
+              </p>
+            </div>
+            <div className="card">
+              <h2>Ventas presenciales de hoy</h2>
+              <div className="tabla">
+                <table>
+                  <thead><tr><th>Hora</th><th>Alumno</th><th>Cant.</th><th>Monto</th><th>Medio</th><th>Registró</th></tr></thead>
+                  <tbody>
+                    {((ventasHoy || []) as FilaCompra[]).map((c) => (
+                        <tr key={c.id}>
+                          <td>{new Date(c.pagado_at!).toLocaleTimeString("es-CL", { timeZone: "America/Santiago", hour: "2-digit", minute: "2-digit" })}</td>
+                          <td>{c.alumnos?.nombre}<br /><span className="muted">{c.alumnos && formatearRut(c.alumnos.rut)} · {c.alumnos?.curso}</span></td>
+                          <td>{c.cantidad}</td>
+                          <td>${c.monto.toLocaleString("es-CL")}</td>
+                          <td><span className={`chip medio-${c.medio_pago}`}>{NOMBRE_MEDIO[c.medio_pago]}</span>{c.referencia && <><br /><span className="muted">#{c.referencia}</span></>}</td>
+                          <td className="muted">{c.registrado_por?.replace(/^admin:?/, "") || "—"}{c.comprador_email && <><br />📩 {c.email_enviado_at ? "✅" : "❌"}</>}</td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    );
+  }
 
   let consulta = db()
     .from("compras")
@@ -41,12 +124,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
   return (
     <main className="ancho">
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-        <h1>Panel · {config.evento.nombre}</h1>
-        <div className="acciones">
-          <Link className="btn sec pequeno" href="/staff">Ir al escáner</Link>
-        </div>
-      </div>
+      {encabezado}
 
       <div className="card">
         <div className="total" style={{ marginTop: 0 }}>
@@ -63,6 +141,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
       <div className="stats">
         <div className="stat"><div className="v">${s.recaudado.toLocaleString("es-CL")}</div><div className="l">Recaudado (bruto)</div></div>
+        {(["mercadopago", "efectivo", "pos"] as const).map((m) => (
+          <div className="stat" key={m}>
+            <div className="v">${(s.por_medio[m]?.monto ?? 0).toLocaleString("es-CL")}</div>
+            <div className="l">{NOMBRE_MEDIO[m]} · {s.por_medio[m]?.entradas ?? 0} entradas</div>
+          </div>
+        ))}
         <div className="stat"><div className="v">{s.alumnos}</div><div className="l">Alumnos con entradas</div></div>
         <div className="stat"><div className="v">{s.compras}</div><div className="l">Pagos aprobados</div></div>
         <div className="stat"><div className="v">{s.entregadas}</div><div className="l">Cartones entregados</div></div>
@@ -100,7 +184,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <div className="tabla">
           <table>
             <thead>
-              <tr><th>Fecha</th><th>Alumno</th><th>Comprador</th><th>Cant.</th><th>Monto</th><th>Estado</th><th>Correo</th></tr>
+              <tr><th>Fecha</th><th>Alumno</th><th>Comprador</th><th>Cant.</th><th>Monto</th><th>Medio</th><th>Estado</th><th>Correo</th></tr>
             </thead>
             <tbody>
               {((compras || []) as FilaCompra[]).map((c) => (
@@ -110,8 +194,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   <td>{c.comprador_nombre}<br /><span className="muted">{c.comprador_email}</span></td>
                   <td>{c.cantidad}</td>
                   <td>${c.monto.toLocaleString("es-CL")}</td>
+                  <td><span className={`chip medio-${c.medio_pago}`}>{NOMBRE_MEDIO[c.medio_pago]}</span></td>
                   <td><span className={`chip ${c.estado}`}>{c.estado}</span>{c.mp_payment_id && <><br /><span className="muted">MP {c.mp_payment_id}</span></>}</td>
-                  <td>{c.estado !== "pagado" ? "—" : c.email_enviado_at ? "✅" : <span title={c.email_error || ""}>❌</span>}</td>
+                  <td>{c.estado !== "pagado" || !c.comprador_email ? "—" : c.email_enviado_at ? "✅" : <span title={c.email_error || ""}>❌</span>}</td>
                 </tr>
               ))}
             </tbody>

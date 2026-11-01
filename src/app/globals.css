@@ -112,3 +112,11 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
 #lector { width: 100%; border-radius: var(--radius); overflow: hidden; background: #000; }
 .oculto { position: absolute; left: -9999px; }
 footer { text-align: center; color: var(--muted); font-size: 0.85rem; margin-top: 24px; }
+.pestanas { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 16px 0 8px; overflow-x: auto; }
+.pestanas a { padding: 10px 16px; text-decoration: none; color: var(--muted); font-weight: 600; border-bottom: 3px solid transparent; white-space: nowrap; }
+.pestanas a.activa { color: var(--brand); border-bottom-color: var(--brand); }
+.dos-columnas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 860px) { .dos-columnas { grid-template-columns: 1fr; } }
+.chip.medio-efectivo { background: var(--ok-bg); color: var(--ok); }
+.chip.medio-pos { background: var(--warn-bg); color: var(--warn); }
+.chip.medio-mercadopago { background: var(--line); }
