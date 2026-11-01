@@ -106,11 +106,21 @@ export async function conciliarCompra(compraId: string, origen = "conciliacion")
 export async function conciliarTodo(): Promise<{ revisadas: number; correos: number; expiradas: number }> {
   const desde = new Date(Date.now() - 3 * 24 * 3600_000).toISOString();
   const { data: pendientes, error } = await db()
-    .from("compras").select("id").eq("estado", "pendiente").gte("created_at", desde).limit(500);
+    .from("compras").select("id, mp_order_id").eq("estado", "pendiente").gte("created_at", desde).limit(500);
   if (error) throw error;
 
   let revisadas = 0;
+  const point = await import("./point");
   for (const c of pendientes || []) {
+    if (c.mp_order_id) {
+      try {
+        await point.procesarOrden(await point.obtenerOrden(c.mp_order_id), "conciliacion");
+        revisadas++;
+      } catch (e) {
+        console.error("Error conciliando orden POS", c.id, e);
+      }
+      continue;
+    }
     try {
       await conciliarCompra(c.id);
       revisadas++;

@@ -1,0 +1,70 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { db, type Compra } from "@/lib/db";
+import { crearOrdenPoint, ErrorMP } from "@/lib/point";
+import { precioActual } from "@/lib/precio";
+import { normalizarRut } from "@/lib/rut";
+import { exigirRol } from "@/lib/sesion";
+
+export const dynamic = "force-dynamic";
+
+const Esquema = z.object({
+  id: z.uuid(),
+  terminalId: z.string().trim().min(5).max(100),
+  rut: z.string().min(3).max(20),
+  alumnoNombre: z.string().trim().min(3).max(100),
+  curso: z.string().trim().min(1).max(40),
+  compradorNombre: z.string().trim().max(100).optional().default(""),
+  email: z.union([z.literal(""), z.string().trim().toLowerCase().pipe(z.email())]).optional().default(""),
+  telefono: z.string().trim().max(20).optional().default(""),
+  cantidad: z.coerce.number().int().min(1).max(50),
+  entregar: z.boolean(),
+  puesto: z.string().trim().max(30).optional().default(""),
+});
+
+export async function POST(req: Request) {
+  if (!(await exigirRol("admin"))) return NextResponse.json({ error: "Sesión expirada. Vuelve a entrar." }, { status: 401 });
+  let d: z.infer<typeof Esquema>;
+  try {
+    d = Esquema.parse(await req.json());
+  } catch {
+    return NextResponse.json({ error: "Revisa los datos del formulario y el POS seleccionado." }, { status: 400 });
+  }
+  const rut = normalizarRut(d.rut);
+  if (!rut) return NextResponse.json({ error: "El RUT del alumno no es válido." }, { status: 400 });
+
+  const precio = await precioActual();
+  const { data, error } = await db().rpc("crear_compra_pos", {
+    p_compra_id: d.id, p_rut: rut, p_alumno_nombre: d.alumnoNombre, p_curso: d.curso,
+    p_cantidad: d.cantidad, p_precio: precio, p_comprador_nombre: d.compradorNombre || d.alumnoNombre,
+    p_email: d.email, p_telefono: d.telefono, p_staff: `admin${d.puesto ? `:${d.puesto}` : ""}`, p_entregar: d.entregar,
+  });
+  if (error) {
+    console.error("crear_compra_pos", error);
+    return NextResponse.json({ error: "No se pudo crear el cobro. Intenta de nuevo." }, { status: 500 });
+  }
+  const fila = (data as { resultado: string; compra_id: string; estado: string; mp_order_id: string | null }[])[0];
+  if (fila.mp_order_id || fila.estado !== "pendiente") {
+    return NextResponse.json({ ok: true, compraId: fila.compra_id, orderId: fila.mp_order_id });
+  }
+
+  const { data: compra } = await db().from("compras").select("*").eq("id", fila.compra_id).single<Compra>();
+  try {
+    const orden = await crearOrdenPoint({
+      compra: compra!,
+      terminalId: d.terminalId,
+      descripcion: `Bingo: ${d.cantidad} entrada(s) - ${d.alumnoNombre}`,
+    });
+    await db().from("compras").update({ mp_order_id: orden.id, referencia: d.terminalId }).eq("id", fila.compra_id);
+    return NextResponse.json({ ok: true, compraId: fila.compra_id, orderId: orden.id, monto: compra!.monto });
+  } catch (e) {
+    console.error("crearOrdenPoint", e);
+    await db().from("compras")
+      .update({ estado: "expirado", mp_status: "error_creando_orden", updated_at: new Date().toISOString() })
+      .eq("id", fila.compra_id);
+    const msg = e instanceof ErrorMP
+      ? `Mercado Pago rechazó el cobro (${e.status}). ¿El POS está encendido, en modo PDV y en la misma cuenta? Detalle: ${e.message.slice(0, 200)}`
+      : "No se pudo enviar el cobro al POS. Revisa la conexión.";
+    return NextResponse.json({ error: msg }, { status: 502 });
+  }
+}

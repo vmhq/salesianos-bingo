@@ -47,6 +47,8 @@ export type Compra = {
   medio_pago: "mercadopago" | "efectivo" | "pos";
   referencia: string | null;
   registrado_por: string | null;
+  mp_order_id: string | null;
+  entregar_al_pagar: boolean;
   created_at: string;
 };
 

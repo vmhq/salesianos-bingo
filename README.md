@@ -15,7 +15,7 @@ Ver [PLAN.md](PLAN.md) para la arquitectura y las medidas contra fallos.
 2. **Vercel**: variables de entorno según `.env.example`.
 3. **Mercado Pago** → *Tus integraciones* → tu app → **Webhooks**:
    - URL: `https://bingosdb.vmhq.cl/api/webhooks/mercadopago` (obligatorio: es la única vía de avisos)
-   - Evento: **Pagos**
+   - Eventos: **Pagos** y **Order (Mercado Pago)** (este último para el POS Point)
    - Copia la *clave secreta* en `MP_WEBHOOK_SECRET`.
 4. **Resend**: verifica tu dominio y usa un remitente de ese dominio en `EMAIL_FROM`
    (sin dominio verificado, Resend solo envía a tu propio correo).

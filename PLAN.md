@@ -48,3 +48,11 @@
 - Si hay correo, se envía el mismo QR del alumno (sirve para todas sus entradas).
 - El formulario genera un id único: un doble clic o reintento **no duplica** la venta.
 - **Caja de hoy**: totales de efectivo, POS y Mercado Pago del día (hora de Chile) para cuadrar al cierre.
+
+## Cobro automático en POS Point Smart 2
+- API **Orders** de Mercado Pago (`type: "point"`): la app envía el monto al terminal; `external_reference` = id de la compra.
+- El terminal debe estar en **modo PDV** (se puede activar/desactivar desde la pestaña Venta presencial) y en la misma cuenta de MP.
+- Confirmación por 3 vías: sondeo cada 2,5 s desde la caja, webhook `order` y conciliación.
+- `registrar_pago_aprobado` marca la compra pagada y, si se pidió, **entrega los cartones en la misma transacción**. Una compra POS nunca genera compras duplicadas.
+- Si el POS falla: botón **"Registrar POS manualmente"** (o efectivo).
+- Webhook: en el panel de MP activar también el evento **Order (Mercado Pago)**.

@@ -88,7 +88,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                           <td>{c.alumnos?.nombre}<br /><span className="muted">{c.alumnos && formatearRut(c.alumnos.rut)} · {c.alumnos?.curso}</span></td>
                           <td>{c.cantidad}</td>
                           <td>${c.monto.toLocaleString("es-CL")}</td>
-                          <td><span className={`chip medio-${c.medio_pago}`}>{NOMBRE_MEDIO[c.medio_pago]}</span>{c.referencia && <><br /><span className="muted">#{c.referencia}</span></>}</td>
+                          <td><span className={`chip medio-${c.medio_pago}`}>{NOMBRE_MEDIO[c.medio_pago]}</span>{c.referencia && <><br /><span className="muted">#{c.referencia.split("__").pop()}</span></>}{c.mp_order_id && <><br /><span className="muted">auto ✅</span></>}</td>
                           <td className="muted">{c.registrado_por?.replace(/^admin:?/, "") || "—"}{c.comprador_email && <><br />📩 {c.email_enviado_at ? "✅" : "❌"}</>}</td>
                         </tr>
                       ))}

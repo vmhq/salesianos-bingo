@@ -3,6 +3,7 @@ import { config } from "@/lib/config";
 import { db, registrarEvento } from "@/lib/db";
 import { validarFirmaMP } from "@/lib/firma";
 import { procesarPaymentId } from "@/lib/pagos";
+import { obtenerOrden, procesarOrden } from "@/lib/point";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,7 @@ export async function POST(req: Request) {
     (tipo === "payment" ? url.searchParams.get("id") : null) ||
     null;
 
-  if (tipo !== "payment" || !dataId) {
+  if ((tipo !== "payment" && tipo !== "order") || !dataId) {
     // merchant_order u otros: se ignoran, respondemos 200 para que MP no reintente
     return NextResponse.json({ ok: true, ignorado: tipo || "sin_tipo" });
   }
@@ -38,7 +39,9 @@ export async function POST(req: Request) {
     if (!valida) {
       // Si el pago ya está registrado, es un aviso duplicado: se responde 200 sin alarma.
       const { data: existente } = await db()
-        .from("compras").select("id").eq("mp_payment_id", dataId).maybeSingle();
+        .from("compras").select("id").eq("estado", "pagado")
+        .or(tipo === "order" ? `mp_order_id.eq.${dataId.replace(/[^\w-]/g, "")}` : `mp_payment_id.eq.${dataId.replace(/[^\w-]/g, "")}`)
+        .maybeSingle();
       if (existente) return NextResponse.json({ ok: true, resultado: "ya_registrado" });
 
       // Diagnóstico (sin datos secretos) para entender el origen del aviso
@@ -54,7 +57,10 @@ export async function POST(req: Request) {
   }
 
   try {
-    const resultado = await procesarPaymentId(dataId, "webhook");
+    const resultado =
+      tipo === "order"
+        ? await procesarOrden(await obtenerOrden(dataId), "webhook")
+        : await procesarPaymentId(dataId, "webhook");
     return NextResponse.json({ ok: true, resultado });
   } catch (e) {
     console.error("webhook", dataId, e);
