@@ -12,7 +12,7 @@ export default function AccionesAdmin() {
       const r = await fetch("/api/admin/conciliar", { method: "POST" });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "Error");
-      setMsg(`Revisadas ${d.revisadas} compras pendientes · ${d.correos} correos reenviados · ${d.expiradas} expiradas`);
+      setMsg(`Revisadas ${d.revisadas} compras pendientes o expiradas · ${d.correos} correos reenviados · ${d.expiradas} expiradas`);
       setTimeout(() => window.location.reload(), 1500);
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "Error");
