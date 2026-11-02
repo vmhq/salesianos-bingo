@@ -1,10 +1,10 @@
 import "server-only";
 import { db } from "./db";
+import { enCloudflareWorkers, ipDesdeCabeceras } from "./plataforma";
 
-/** IP del cliente. En Vercel, x-real-ip / x-forwarded-for los fija la plataforma (no el cliente). */
+/** IP del cliente, leída solo de la cabecera que fija la plataforma (Cloudflare o Vercel), no el cliente. */
 export function ipCliente(req: Request): string {
-  const ip = req.headers.get("x-real-ip") || req.headers.get("x-forwarded-for")?.split(",")[0];
-  return (ip || "desconocida").trim().slice(0, 64);
+  return ipDesdeCabeceras(req.headers, enCloudflareWorkers());
 }
 
 /**

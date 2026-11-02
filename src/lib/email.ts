@@ -1,8 +1,10 @@
 import "server-only";
 import QRCode from "qrcode";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { config } from "./config";
 import { formatearRut } from "./rut";
-import type { ResumenAlumno, TipoEntrada } from "./db";
+import { db, type ResumenAlumno, type TipoEntrada } from "./db";
+import { cuerpoResend, mensajeCloudflare, type Mensaje } from "./proveedores-correo";
 
 export function urlEntrada(token: string) {
   return `${config.baseUrl}/entrada/${token}`;
@@ -66,26 +68,91 @@ export async function enviarCorreoEntrada(opts: {
   <p style="font-size:13px;color:#6b6b6b;text-align:center;margin:0"><strong style="color:#111111">Centro de Padres y Madres de Salesianos Alameda</strong></p>
 </div></body></html>`;
 
+  await enviarUnaVez(opts.idempotencia, {
+    de: config.emailFrom(),
+    para: opts.para,
+    responderA: config.emailReplyTo() || undefined,
+    asunto: `${actualizado ? "Tu QR actualizado" : "Tu entrada"} para ${ev.nombre} – ${alumno.nombre}`,
+    html,
+    texto: `Pago confirmado. Alumno: ${alumno.nombre} (${formatearRut(alumno.rut)}). Entradas con cartón: ${alumno.pagadas}. Personas que pueden ingresar: ${alumno.pagadas * 2 + alumno.presenciales}. Tu QR: ${link}`,
+    imagenes: [{ nombreArchivo: "entrada-qr.png", tipo: "image/png", contenidoBase64: png.toString("base64"), contentId: "qr-entrada" }],
+  });
+}
+
+/** Otro proceso está enviando este mismo correo ahora: no es un fallo, no hay que reintentar. */
+export class EnvioEnCurso extends Error {
+  constructor(clave: string) {
+    super(`El correo ${clave} ya se está enviando`);
+    this.name = "EnvioEnCurso";
+  }
+}
+
+/**
+ * Envía el correo una sola vez por clave: la reserva en la BD (reservar_correo) reemplaza la
+ * Idempotency-Key de Resend, que Cloudflare no tiene. Si la BD falla, se envía igual (falla abierto):
+ * es preferible un correo repetido a uno que no llega.
+ */
+async function enviarUnaVez(clave: string, mensaje: Mensaje) {
+  const { data: reserva, error } = await db().rpc("reservar_correo", { p_clave: clave });
+  if (error) console.error("reservar_correo", clave, error);
+  if (reserva === "enviado") return;
+  if (reserva === "en_curso") throw new EnvioEnCurso(clave);
+  const reservado = reserva === "reservado";
+
+  try {
+    const proveedor = await entregar(mensaje, clave);
+    if (reservado) await terminar(clave, true, proveedor);
+  } catch (e) {
+    if (reservado) await terminar(clave, false);
+    throw e;
+  }
+}
+
+async function terminar(clave: string, ok: boolean, proveedor?: string) {
+  const { error } = await db().rpc("terminar_correo", { p_clave: clave, p_ok: ok, p_proveedor: proveedor ?? null });
+  if (error) console.error("terminar_correo", clave, error);
+}
+
+/** Cloudflare Email Service si está disponible; si falla (cuota diaria, beta, dominio), Resend de respaldo. */
+async function entregar(mensaje: Mensaje, clave: string): Promise<"cloudflare" | "resend"> {
+  const cf = config.emailProveedor() === "resend" ? null : bindingCorreo();
+  if (cf) {
+    try {
+      await cf.send(mensajeCloudflare(mensaje));
+      return "cloudflare";
+    } catch (e) {
+      const detalle = `${(e as { code?: string }).code || ""} ${e instanceof Error ? e.message : String(e)}`.trim();
+      if (!config.resendKey()) throw new Error(`Cloudflare Email: ${detalle}`.slice(0, 400));
+      console.warn("Cloudflare Email falló; se usa Resend", clave, detalle);
+    }
+  }
+  await enviarResend(mensaje, clave);
+  return "resend";
+}
+
+async function enviarResend(mensaje: Mensaje, clave: string) {
+  const key = config.resendKey();
+  if (!key) throw new Error("No hay proveedor de correo: falta RESEND_API_KEY (y no hay binding EMAIL de Cloudflare)");
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
-    headers: {
-      Authorization: `Bearer ${config.resendKey()}`,
-      "Content-Type": "application/json",
-      "Idempotency-Key": opts.idempotencia,
-    },
-    body: JSON.stringify({
-      from: config.emailFrom(),
-      to: [opts.para],
-      ...(config.emailReplyTo() ? { reply_to: config.emailReplyTo() } : {}),
-      subject: `${actualizado ? "Tu QR actualizado" : "Tu entrada"} para ${ev.nombre} – ${alumno.nombre}`,
-      html,
-      text: `Pago confirmado. Alumno: ${alumno.nombre} (${formatearRut(alumno.rut)}). Entradas con cartón: ${alumno.pagadas}. Personas que pueden ingresar: ${alumno.pagadas * 2 + alumno.presenciales}. Tu QR: ${link}`,
-      attachments: [{ filename: "entrada-qr.png", content: png.toString("base64"), content_id: "qr-entrada" }],
-    }),
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "Idempotency-Key": clave },
+    body: JSON.stringify(cuerpoResend(mensaje)),
     signal: AbortSignal.timeout(15000),
   });
   if (!res.ok) {
     const texto = await res.text().catch(() => "");
     throw new Error(`Resend ${res.status}: ${texto.slice(0, 300)}`);
+  }
+}
+
+type BindingCorreo = { send(mensaje: ReturnType<typeof mensajeCloudflare>): Promise<{ messageId: string }> };
+
+/** Binding send_email "EMAIL" de wrangler.jsonc. Fuera de Cloudflare (Vercel, next dev) no existe. */
+function bindingCorreo(): BindingCorreo | null {
+  try {
+    const env = getCloudflareContext().env as { EMAIL?: BindingCorreo };
+    return env.EMAIL ?? null;
+  } catch {
+    return null;
   }
 }

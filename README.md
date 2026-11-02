@@ -13,16 +13,40 @@ Ver [PLAN.md](PLAN.md) para la arquitectura y las medidas contra fallos.
 
 ## Puesta en marcha
 
-1. **Supabase**: aplicar en orden las migraciones de `supabase/migrations/` (0001 a 0009).
-2. **Vercel**: variables de entorno según `.env.example`.
+1. **Supabase**: aplicar en orden las migraciones de `supabase/migrations/` (0001 a 0011).
+2. **Hosting**: Cloudflare Workers (recomendado, ver abajo) o Vercel. Variables de entorno según `.env.example`.
 3. **Mercado Pago** → *Tus integraciones* → tu app → **Webhooks**:
    - URL: `https://bingosdb.vmhq.cl/api/webhooks/mercadopago` (obligatorio: es la única vía de avisos)
    - Eventos: **Pagos** y **Order (Mercado Pago)** (este último para el POS Point)
    - Copia la *clave secreta* en `MP_WEBHOOK_SECRET`.
-4. **Resend**: verifica tu dominio y usa un remitente de ese dominio en `EMAIL_FROM`
-   (sin dominio verificado, Resend solo envía a tu propio correo).
+4. **Correo**: en Cloudflare se envía con **Cloudflare Email Service** y **Resend** queda de respaldo
+   (si Cloudflare falla o llega a su tope diario, el correo sale por Resend). En Vercel se usa solo Resend.
+   - Resend: verifica tu dominio y usa un remitente de ese dominio en `EMAIL_FROM`
+     (sin dominio verificado, Resend solo envía a tu propio correo).
 5. **Anti-bots (opcional)**: CAPTCHA en compra, reenvío de QR y login de admin/staff. Crea un widget en Cloudflare → Turnstile y define `NEXT_PUBLIC_TURNSTILE_SITE_KEY`
-   y `TURNSTILE_SECRET_KEY` en Vercel (requiere volver a desplegar). Sin ellas, queda solo el límite de compras por IP.
+   y `TURNSTILE_SECRET_KEY` (requiere volver a desplegar). Sin ellas, queda solo el límite de compras por IP.
+
+### Cloudflare Workers
+
+Requiere el plan **Workers Paid (US$5/mes)**: el gratis da 10 ms de CPU por petición y las páginas usan más.
+El plan incluye 3.000 correos al mes de Email Service.
+
+1. Dominio en Cloudflare: **Compute → Email Service → Email Sending → Onboard Domain** con el dominio de `EMAIL_FROM`.
+   Las cuentas nuevas parten con un **tope diario de envíos bajo** (no publicado) que sube con el uso: hazlo semanas antes
+   de abrir la venta y, si hace falta, pide un aumento en la página de límites de Email Service.
+   Revisa que el registro DMARC que agrega no choque con uno existente.
+2. `BASE_URL` está en `wrangler.jsonc` (`vars`). Cámbiala si el dominio es otro.
+3. Secretos (uno por uno, o en el panel → Workers → salesianos-bingo → Settings → Variables):
+   ```bash
+   npx wrangler secret put SUPABASE_SECRET_KEY
+   ```
+   Carga así todas las variables de `.env.example` que tengan valor (también las no secretas, o agrégalas a `vars`).
+   Lo que se fija al compilar debe estar además en `.env.local` (o en el entorno) al ejecutar `npm run deploy`:
+   `NEXT_PUBLIC_TURNSTILE_SITE_KEY` y `EVENTO_NOMBRE` (título de las páginas estáticas, como `/reenviar`).
+4. Desplegar: `npx wrangler login` y luego `npm run deploy`. Probar antes en local con `npm run preview` (usa `.dev.vars`).
+5. Asignar el dominio: panel → Workers → salesianos-bingo → Settings → Domains & Routes.
+6. El cron diario está en `wrangler.jsonc` (`triggers`) y llama a `/api/cron/conciliar` con `CRON_SECRET`.
+7. Enviar un correo de prueba real (compra de prueba o `/reenviar`) y revisar que el QR se vea dentro del correo.
 
 ## Desarrollo
 
@@ -37,6 +61,7 @@ npm test
 
 - [ ] Hacer una compra de prueba real y escanearla.
 - [ ] En `/admin`: **Conciliar con Mercado Pago** y revisar que “Correos sin enviar” esté en 0.
+- [ ] (Cloudflare) Revisar en Email Service → Email Sending que los envíos no estén rebotando ni topando el límite diario.
 - [ ] Descargar la **lista CSV** de respaldo (por si falla internet).
 - [ ] Poner `VENTAS_ABIERTAS=false` cuando cierre la venta.
 - [ ] Cada puesto: abrir `/staff`, escribir el nombre del puesto y activar la cámara.
