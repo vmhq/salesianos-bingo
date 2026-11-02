@@ -47,7 +47,7 @@ function Contador({ etiqueta, valor, max, onCambio }: { etiqueta: string; valor:
   );
 }
 
-export default function Escaner() {
+export default function Escaner({ children }: { children?: React.ReactNode }) {
   const [puesto, setPuesto] = useState("");
   const [res, setRes] = useState<Resultado | null>(null);
   const [cartones, setCartones] = useState(0);
@@ -170,6 +170,7 @@ export default function Escaner() {
         <h1>Entrada al bingo</h1>
         <button className="btn sec pequeno" onClick={salir}>Salir</button>
       </div>
+      {children}
       <label htmlFor="puesto">Nombre del puesto / persona</label>
       <input id="puesto" value={puesto} placeholder="Ej: Puerta 1 - Ana"
         onChange={(e) => { setPuesto(e.target.value); guardar("bingo_puesto", e.target.value); }} />

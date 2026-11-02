@@ -5,7 +5,7 @@ import { crearOrdenPoint, ErrorMP } from "@/lib/point";
 import { precioActual } from "@/lib/precio";
 import { normalizarRut } from "@/lib/rut";
 import { esCursoValido } from "@/lib/cursos";
-import { exigirRol } from "@/lib/sesion";
+import { rolActual } from "@/lib/sesion";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +24,8 @@ const Esquema = z.object({
 });
 
 export async function POST(req: Request) {
-  if (!(await exigirRol("admin"))) return NextResponse.json({ error: "Sesión expirada. Vuelve a entrar." }, { status: 401 });
+  const rol = await rolActual();
+  if (!rol) return NextResponse.json({ error: "Sesión expirada. Vuelve a entrar." }, { status: 401 });
   let d: z.infer<typeof Esquema>;
   try {
     d = Esquema.parse(await req.json());
@@ -42,7 +43,7 @@ export async function POST(req: Request) {
   const { data, error } = await db().rpc("crear_compra_pos", {
     p_compra_id: d.id, p_rut: rut, p_alumno_nombre: d.alumnoNombre, p_curso: d.curso,
     p_cantidad: d.cantidad, p_precio: precio, p_comprador_nombre: d.compradorNombre,
-    p_email: rut ? d.email : "", p_telefono: d.telefono, p_staff: `admin${d.puesto ? `:${d.puesto}` : ""}`, p_ingresar: d.ingresar,
+    p_email: rut ? d.email : "", p_telefono: d.telefono, p_staff: `${rol}${d.puesto ? `:${d.puesto}` : ""}`, p_ingresar: d.ingresar,
   });
   if (error) {
     console.error("crear_compra_pos", error);

@@ -4,10 +4,10 @@ Venta de entradas (1 cartón = 2 personas) con Mercado Pago, QR por correo y esc
 
 - **/** formulario de compra · **/reenviar** reenvío del QR
 - **/staff** escáner de la entrada (contraseña staff o admin)
-- **/admin** panel, precio, conciliación y lista de respaldo CSV
+- **/staff?tab=presencial** venta presencial en efectivo o POS: registra el pago, marca el ingreso, envía el QR si hay correo y muestra la caja del día (contraseña staff o admin)
+- **/admin** (solo admin) panel, precio, conciliación y lista de respaldo CSV
 - **/admin → Acciones → Cerrar todas las sesiones**: obliga a todos (staff y directiva) a volver a entrar
 - **/admin → Alumnos, correos y QR**: corrección manual por RUT (autorizar/quitar correos, liberar QR retenidos, regenerar el QR, corregir nombre y curso)
-- **/admin?tab=presencial** venta en efectivo o POS físico: registra el pago, entrega cartones al instante y envía el QR si hay correo
 
 Ver [PLAN.md](PLAN.md) para la arquitectura y las medidas contra fallos.
 

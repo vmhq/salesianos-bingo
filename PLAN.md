@@ -44,7 +44,7 @@
 8. Antes del evento: subir precio real, exportar CSV de respaldo.
 
 ## Venta presencial (efectivo y POS)
-- Pestaña **Venta presencial** en `/admin`: RUT, alumno, curso, correo opcional, cantidad, medio (efectivo/POS, con N° de comprobante).
+- Pestaña **Venta presencial** en `/staff` (staff y admin; todos los registros de pago presencial quedan ahí, `/admin` queda solo para la directiva): RUT, alumno, curso, correo opcional, cantidad, medio (efectivo/POS, con N° de comprobante).
 - Se registra como compra **pagada** (`medio_pago`), con opción de **marcar los cartones como entregados** en el mismo paso.
 - Si hay correo, se envía el mismo QR del alumno (sirve para todas sus entradas), solo si el correo está autorizado para ese RUT.
 - El formulario genera un id único: un doble clic o reintento **no duplica** la venta.

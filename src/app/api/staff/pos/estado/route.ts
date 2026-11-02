@@ -6,7 +6,7 @@ import { exigirRol } from "@/lib/sesion";
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
-  if (!(await exigirRol("admin"))) return NextResponse.json({ error: "Sesión expirada" }, { status: 401 });
+  if (!(await exigirRol("staff"))) return NextResponse.json({ error: "Sesión expirada" }, { status: 401 });
   const id = new URL(req.url).searchParams.get("compra") || "";
   if (!/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: "Compra inválida" }, { status: 400 });
 
