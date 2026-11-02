@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-type Terminal = { id: string; operating_mode?: string };
+type Terminal = { id: string; operating_mode?: string; pos_id?: number | string | null; store_id?: number | string | null };
 
 function leer(k: string) { try { return localStorage.getItem(k) || ""; } catch { return ""; } }
 function guardar(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* */ } }
@@ -89,6 +89,12 @@ export default function TerminalPoint({ valor, onCambio }: { valor: string; onCa
       {terminales && terminales.length === 0 && !error && (
         <div className="aviso">No hay POS asociados a esta cuenta de Mercado Pago. Revisa que el Point esté vinculado a una caja en la app de Mercado Pago.</div>
       )}
+      {actual && !actual.pos_id && (
+        <div className="aviso">
+          Este POS <strong>no está asociado a una caja</strong> de Mercado Pago, y sin eso los cobros fallan en la máquina.
+          Crea una sucursal y una caja en Mercado Pago (Tu negocio &gt; Sucursales y cajas) y vuelve a vincular el POS a esa caja.
+        </div>
+      )}
       {actual && actual.operating_mode !== "PDV" && (
         <div className="aviso">
           Este POS está en <strong>modo normal</strong>: no recibirá cobros de la app.{" "}
@@ -97,7 +103,7 @@ export default function TerminalPoint({ valor, onCambio }: { valor: string; onCa
       )}
       {actual && actual.operating_mode === "PDV" && (
         <p className="muted" style={{ margin: "6px 0 0", fontSize: "0.85rem" }}>
-          ✅ Conectado.{" "}
+          ✅ Conectado{actual.pos_id ? ` · caja ${actual.pos_id}${actual.store_id ? ` · sucursal ${actual.store_id}` : ""}` : ""}.{" "}
           <button type="button" className="btn sec pequeno" style={{ padding: "4px 8px" }} onClick={() => cambiarModo(actual.id, "STANDALONE")}>Volver a modo normal</button>
         </p>
       )}

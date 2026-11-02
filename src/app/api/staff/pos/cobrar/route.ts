@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { db, type Compra } from "@/lib/db";
+import { db, registrarEvento, type Compra } from "@/lib/db";
 import { crearOrdenPoint, ErrorMP } from "@/lib/point";
 import { errorMontoPoint } from "@/lib/limites-point";
 import { precioActual } from "@/lib/precio";
@@ -67,9 +67,13 @@ export async function POST(req: Request) {
       descripcion: `Bingo: ${d.cantidad} entrada(s) presencial(es)${d.alumnoNombre ? ` - ${d.alumnoNombre}` : ""}`,
     });
     await db().from("compras").update({ mp_order_id: orden.id, referencia: d.terminalId }).eq("id", fila.compra_id);
+    await registrarEvento("pos_cobrar", `ord:${orden.id}`, "orden_creada", { compra: fila.compra_id, orden });
     return NextResponse.json({ ok: true, compraId: fila.compra_id, orderId: orden.id, monto: compra!.monto });
   } catch (e) {
     console.error("crearOrdenPoint", e);
+    await registrarEvento("pos_cobrar", null, "error_creando_orden", {
+      compra: fila.compra_id, terminal: d.terminalId, error: e instanceof Error ? e.message.slice(0, 500) : String(e),
+    });
     await db().from("compras")
       .update({ estado: "expirado", mp_status: "error_creando_orden", updated_at: new Date().toISOString() })
       .eq("id", fila.compra_id);
