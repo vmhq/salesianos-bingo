@@ -18,6 +18,14 @@ declare global {
 
 let widgetActual: string | undefined;
 
+/** Tema efectivo del sitio (selector manual o, si no hay, el del dispositivo). Turnstile no lee nuestro selector. */
+function temaSitio(): "light" | "dark" {
+  const t = document.documentElement.dataset.tema;
+  if (t === "claro") return "light";
+  if (t === "oscuro") return "dark";
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
 /** Pide un token nuevo (los tokens son de un solo uso: llamar tras cada envío fallido o exitoso). */
 export function reiniciarCaptcha() {
   if (widgetActual) window.turnstile?.reset(widgetActual);
@@ -30,19 +38,37 @@ export function reiniciarCaptcha() {
 export default function Captcha() {
   const ref = useRef<HTMLDivElement>(null);
   const id = useRef<string | undefined>(undefined);
+  const tema = useRef<"light" | "dark" | undefined>(undefined);
+
+  function quitar() {
+    if (id.current) window.turnstile?.remove(id.current);
+    if (widgetActual === id.current) widgetActual = undefined;
+    id.current = undefined;
+  }
 
   function dibujar() {
     if (!ref.current || id.current || !window.turnstile) return;
-    id.current = window.turnstile.render(ref.current, { sitekey: SITE_KEY, language: "es" });
+    tema.current = temaSitio();
+    id.current = window.turnstile.render(ref.current, { sitekey: SITE_KEY, language: "es", theme: tema.current });
     widgetActual = id.current;
   }
 
   useEffect(() => {
     dibujar();
+    // Turnstile no permite cambiar el tema de un widget ya dibujado: se vuelve a dibujar si cambia.
+    const alCambiarTema = () => {
+      if (!id.current || temaSitio() === tema.current) return;
+      quitar();
+      dibujar();
+    };
+    const observador = new MutationObserver(alCambiarTema);
+    observador.observe(document.documentElement, { attributes: true, attributeFilter: ["data-tema"] });
+    const consulta = window.matchMedia("(prefers-color-scheme: dark)");
+    consulta.addEventListener("change", alCambiarTema);
     return () => {
-      if (id.current) window.turnstile?.remove(id.current);
-      if (widgetActual === id.current) widgetActual = undefined;
-      id.current = undefined;
+      observador.disconnect();
+      consulta.removeEventListener("change", alCambiarTema);
+      quitar();
     };
   }, []);
 
