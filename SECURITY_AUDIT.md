@@ -38,6 +38,8 @@ Además ve el nombre, curso y cuántas entradas tiene el alumno.
 
 ### A2. Login sin límite de intentos y con contraseñas compartidas
 
+> 🟡 **Parcialmente mitigado** (migración `0008_login_seguro.sql`): máximo 10 intentos fallidos por IP y 100 en total cada 15 minutos (atómico, no se salta con peticiones en paralelo) y contador de logins fallidos en `/admin`. **Pendiente:** exigir contraseñas largas y cuentas individuales para la directiva.
+
 **Dónde:** `src/app/api/staff/login/route.ts`
 
 - La única protección es un `setTimeout(400ms)`; con peticiones en paralelo se pueden probar miles de contraseñas por minuto.
@@ -107,6 +109,8 @@ Añadir también `X-Robots-Tag: noindex` para `/entrada/*` y `/compra/*`.
 ## 🟡 BAJA
 
 ### B1. Sesiones no revocables
+
+> ✅ **Mitigado** (migración `0008_login_seguro.sql`): botón **“Cerrar todas las sesiones”** en `/admin` (sube una versión de sesión; las cookies anteriores dejan de servir en ≤ 10 s).
 `src/lib/sesion.ts` / `firma.ts`: la cookie es un HMAC sin estado válido por 16 h. El logout solo borra la cookie del navegador; cambiar la contraseña **no** cierra sesiones abiertas (hay que rotar `SESSION_SECRET`). Recomendación: incluir una "versión" de contraseña en la firma o reducir la duración; documentar la rotación de `SESSION_SECRET`.
 
 ### B2. Datos personales de menores accesibles por enlace

@@ -128,6 +128,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   }
   const { data: compras } = await consulta;
 
+  const { count: loginFallidos } = await db()
+    .from("intentos_login").select("id", { count: "exact", head: true })
+    .gte("created_at", new Date(Date.now() - 24 * 3600_000).toISOString());
+
   const { data: retenidas } = await db()
     .from("compras").select("*, alumnos(rut, nombre, curso)")
     .eq("estado", "pagado").eq("qr_retenido", true)
@@ -176,6 +180,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <div className="stat"><div className="v">{s.pendientes}</div><div className="l">Compras pendientes</div></div>
         <div className="stat"><div className="v">{s.correos_fallidos}</div><div className="l">Correos sin enviar</div></div>
         <div className="stat"><div className="v">{s.retenidas ?? 0}</div><div className="l">🔒 QR retenidos</div></div>
+        <div className="stat"><div className="v">{loginFallidos ?? 0}</div><div className="l">🔑 Logins fallidos (24 h)</div></div>
       </div>
 
       <AccionesAdmin />
