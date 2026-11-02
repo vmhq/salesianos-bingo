@@ -102,6 +102,18 @@ const FINALES_FALLIDOS: Record<string, EstadoCobro> = {
 };
 
 /**
+ * Diagnóstico: guarda la respuesta de MP cada vez que cambia el estado de la orden
+ * (incluidos los intentos fallidos en el terminal), para ver el motivo exacto en `eventos_pago`.
+ */
+async function registrarCambioOrden(compra: Compra, orden: OrdenMP, origen: string) {
+  const pago = orden.transactions?.payments?.[0];
+  const firma = [orden.status, orden.status_detail, pago?.status, pago?.status_detail].filter(Boolean).join(":").slice(0, 200);
+  if (!firma || firma === compra.mp_status) return;
+  await db().from("compras").update({ mp_status: firma }).eq("id", compra.id).eq("estado", "pendiente");
+  await registrarEvento(origen, `ord:${orden.id}`, `estado:${orden.status}`, { compra: compra.id, orden });
+}
+
+/**
  * Procesa el estado de una orden Point (desde sondeo, webhook o conciliación).
  * Idempotente: si ya se registró, no hace nada más.
  */
@@ -125,6 +137,8 @@ export async function procesarOrden(orden: OrdenMP, origen: string): Promise<Est
     }
     return "pagado";
   }
+  if (compra.estado === "pendiente") await registrarCambioOrden(compra, orden, origen);
+
   if (st === "processed") {
     // "amount" es lo que pedimos cobrar; "paid_amount" puede incluir propina (tip_amount), por eso solo se exige que no sea menor.
     const pago = orden.transactions?.payments?.[0];
