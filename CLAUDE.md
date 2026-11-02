@@ -1,0 +1,49 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+Venta de entradas para el Bingo Salesianos: Next.js 16 (App Router, React 19) en Vercel + Supabase (Postgres) + Mercado Pago (Checkout Pro y POS Point) + Resend. Todo el código, los textos de la UI, los nombres de variables/funciones y los commits están **en español**; mantener esa convención.
+
+## Comandos
+
+```bash
+npm install
+cp .env.example .env.local   # completar variables
+npm run dev                  # servidor local
+npm run build                # build de producción (también valida tipos de Next)
+npm run typecheck            # tsc --noEmit
+npm test                     # todas las pruebas (node:test, sin framework)
+node --test --experimental-strip-types tests/rut.test.ts   # una sola prueba
+```
+
+Node 22 (`engines`). No hay linter configurado.
+
+## Pruebas
+
+- Corren con el runner nativo de Node y `--experimental-strip-types`, **sin bundler**: los tests importan con extensión explícita (`../src/lib/rut.ts`) y no resuelven el alias `@/`.
+- Por eso solo se prueban módulos puros de `src/lib/` (`rut`, `firma`, `cursos`, `correo`, `remitente`), que no importan `server-only`, ni Supabase ni `config`. Si se quiere probar lógica nueva, extraerla a un módulo puro así; no agregar `import "server-only"` ni dependencias de BD a esos archivos.
+
+## Arquitectura
+
+**Toda la lógica crítica vive en funciones SQL de Postgres** (`supabase/migrations/`, aplicadas a mano y en orden 0001→N). La app Next las llama con `db().rpc(...)`: `crear_compra`, `crear_compra_pos`, `registrar_pago_aprobado` (idempotente), `registrar_puerta` / `registrar_entrega` (atómicas, nunca entregan más de lo pagado), `registrar_venta_presencial`, `aplicar_regla_correo`, `permitir_peticion` (rate limit), `intento_login` / `login_exitoso`, `cerrar_todas_las_sesiones`, `estadisticas`. Cambios de reglas de negocio normalmente requieren **una migración nueva** (`000N_descripcion.sql`, nunca editar una ya aplicada) además del código TS. Las funciones son `security definer` con `search_path` fijo y permisos revocados; RLS está activo **sin políticas**, así que solo el servidor (clave secreta de Supabase) accede a los datos.
+
+`src/lib/` (servidor salvo los módulos puros):
+- `config.ts` — único punto de lectura de variables de entorno (las obligatorias lanzan error al usarse).
+- `db.ts` — cliente Supabase singleton + tipos (`Compra`, `Alumno`, `ResumenAlumno`; vista `resumen_alumnos`).
+- `pagos.ts` — `procesarPago`: el pago **siempre se consulta a la API de MP** (nunca se confía en el aviso), se valida monto/moneda contra la compra y se llama a `registrar_pago_aprobado`; luego envía el correo. Usado por webhook, página de retorno `/compra/[id]`, cron diario y "Conciliar" en `/admin`.
+- `mercadopago.ts` (Checkout Pro) y `point.ts` (API Orders para el POS Point; `external_reference` = id de la compra).
+- `firma.ts` — validación HMAC de `x-signature` de MP y cookies de sesión firmadas `rol.version.exp.hmac`.
+- `sesion.ts` — roles `staff` y `admin` (admin puede todo lo de staff). La `sesion_version` en la tabla `configuracion` permite invalidar todas las sesiones.
+- `proteccion.ts` — IP del cliente, rate limit en BD (falla abierto) y CAPTCHA Turnstile (activo solo si están ambas variables).
+- `precio.ts` — precio editable desde `/admin` (tabla `configuracion`); `PRECIO_ENTRADA` es solo respaldo. El monto se guarda en cada compra.
+
+Rutas: `/` compra · `/reenviar` · `/compra/[id]` retorno de MP · `/entrada/[token]` · `/staff` escáner y venta presencial · `/admin` directiva. Las APIs están en `src/app/api/` agrupadas por rol (`staff/`, `admin/`, `webhooks/`, `cron/`); cada handler verifica su rol con `exigirRol`. El cron (`vercel.json`) llama a `/api/cron/conciliar` protegido con `CRON_SECRET`. `next.config.ts` define cabeceras de seguridad y `noindex` en rutas privadas.
+
+## Reglas de negocio clave (ver PLAN.md)
+
+- Compras asociadas al **RUT del alumno** (validado con dígito verificador). **Un solo QR por alumno** (`qr_token`) cubre todas sus entradas pagadas.
+- Online: 1 entrada = 1 cartón = 2 personas. Presencial (efectivo/POS): solo ingreso, 1 persona, precio `precio_presencial`, RUT opcional. `compras.tipo_entrada` = `carton` | `ingreso`. Se llevan dos contadores: cartones entregados (`entregas`) y personas ingresadas (`ingresos`).
+- **Correos autorizados por RUT**: el correo de la primera compra pagada queda autorizado; un pago con otro correo deja el **QR retenido** (`qr_retenido`) hasta que el admin lo libere. `/reenviar` solo envía a correos autorizados.
+- Idempotencia en todas partes: `mp_payment_id` único, id de venta presencial generado en el cliente, clave de idempotencia en Resend (`entrada-<id>`).
+
+`SECURITY_AUDIT.md` documenta hallazgos de seguridad y su estado de mitigación; revisarlo antes de tocar autenticación, QR o correos.
