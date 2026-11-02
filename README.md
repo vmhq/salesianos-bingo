@@ -5,13 +5,15 @@ Venta de entradas (1 cartón = 2 personas) con Mercado Pago, QR por correo y esc
 - **/** formulario de compra · **/reenviar** reenvío del QR
 - **/staff** escáner de la entrada (contraseña staff o admin)
 - **/admin** panel, precio, conciliación y lista de respaldo CSV
+- **/admin → Acciones → Cerrar todas las sesiones**: obliga a todos (staff y directiva) a volver a entrar
+- **/admin → Alumnos, correos y QR**: corrección manual por RUT (autorizar/quitar correos, liberar QR retenidos, regenerar el QR, corregir nombre y curso)
 - **/admin?tab=presencial** venta en efectivo o POS físico: registra el pago, entrega cartones al instante y envía el QR si hay correo
 
 Ver [PLAN.md](PLAN.md) para la arquitectura y las medidas contra fallos.
 
 ## Puesta en marcha
 
-1. **Supabase**: aplicar `supabase/migrations/0001_esquema.sql` (ya aplicado en el proyecto `salesianos-bingo`).
+1. **Supabase**: aplicar en orden las migraciones de `supabase/migrations/` (0001 a 0008).
 2. **Vercel**: variables de entorno según `.env.example`.
 3. **Mercado Pago** → *Tus integraciones* → tu app → **Webhooks**:
    - URL: `https://bingosdb.vmhq.cl/api/webhooks/mercadopago` (obligatorio: es la única vía de avisos)

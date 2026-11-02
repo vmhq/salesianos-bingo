@@ -22,11 +22,18 @@ test("rechaza firma alterada o ausente", () => {
 
 test("sesiones firmadas", () => {
   const ahora = 1_000_000;
-  const c = firmarSesion("staff", ahora + 60, secret);
-  assert.equal(verificarSesion(c, secret, ahora), "staff");
+  const c = firmarSesion("staff", 3, ahora + 60, secret);
+  assert.deepEqual(verificarSesion(c, secret, ahora), { rol: "staff", version: 3 });
   assert.equal(verificarSesion(c, secret, ahora + 120), null);
   assert.equal(verificarSesion(c.replace("staff", "admin"), secret, ahora), null);
+  assert.equal(verificarSesion(c.replace("staff.3.", "staff.4."), secret, ahora), null);
   assert.equal(verificarSesion(c, "otro", ahora), null);
+});
+
+test("rechaza cookies del formato anterior o mal formadas", () => {
+  assert.equal(verificarSesion("staff.1000060.abc", secret, 1_000_000), null);
+  assert.equal(verificarSesion("", secret), null);
+  assert.equal(verificarSesion(undefined, secret), null);
 });
 
 test("comparación segura", () => {

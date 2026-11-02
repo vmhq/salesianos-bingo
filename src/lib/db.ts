@@ -55,6 +55,8 @@ export type Compra = {
   registrado_por: string | null;
   mp_order_id: string | null;
   entregar_al_pagar: boolean;
+  /** pago registrado, pero el correo no está autorizado para el RUT: no se muestra ni envía el QR */
+  qr_retenido: boolean;
   created_at: string;
 };
 
@@ -88,7 +90,7 @@ export async function registrarEvento(origen: string, paymentId: string | null, 
 
 export type Estadisticas = {
   vendidas: number; presenciales: number; reservadas: number; recaudado: number; compras: number; alumnos: number;
-  entregadas: number; ingresados: number; correos_fallidos: number; pendientes: number; reembolsadas: number;
+  entregadas: number; ingresados: number; correos_fallidos: number; retenidas: number; pendientes: number; reembolsadas: number;
   por_medio: Partial<Record<MedioPago, { entradas: number; monto: number }>>;
   hoy_por_medio: Partial<Record<MedioPago, { entradas: number; monto: number; ventas: number }>>;
 };
@@ -100,4 +102,11 @@ export async function estadisticas(reservaMin: number): Promise<Estadisticas> {
   const { data, error } = await db().rpc("estadisticas", { p_reserva_min: reservaMin });
   if (error) throw error;
   return data as Estadisticas;
+}
+
+/** Correos autorizados de un alumno (el de la primera compra pagada + los que agregue el admin). */
+export async function correosAutorizados(alumnoId: string): Promise<string[]> {
+  const { data, error } = await db().from("correos_autorizados").select("email").eq("alumno_id", alumnoId).order("created_at");
+  if (error) throw error;
+  return (data || []).map((f) => f.email as string);
 }

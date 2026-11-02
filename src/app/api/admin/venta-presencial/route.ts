@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db, resumenPorId } from "@/lib/db";
-import { enviarCorreoCompra } from "@/lib/pagos";
+import { enviarCorreoCompra, obtenerCompra } from "@/lib/pagos";
 import { precioActual } from "@/lib/precio";
 import { normalizarRut } from "@/lib/rut";
 import { esCursoValido } from "@/lib/cursos";
@@ -54,9 +54,12 @@ export async function POST(req: Request) {
   }
   const fila = (data as { resultado: string; compra_id: string; alumno_id: string | null }[])[0];
 
-  let correo: "enviado" | "sin_correo" | "error" | "ya_registrada" = "sin_correo";
+  let correo: "enviado" | "sin_correo" | "error" | "ya_registrada" | "retenido" = "sin_correo";
   if (fila.resultado === "duplicado") correo = "ya_registrada";
-  else if (rut && d.email) correo = (await enviarCorreoCompra(fila.compra_id)) ? "enviado" : "error";
+  else if (rut && d.email) {
+    if ((await obtenerCompra(fila.compra_id))?.qr_retenido) correo = "retenido";
+    else correo = (await enviarCorreoCompra(fila.compra_id)) ? "enviado" : "error";
+  }
 
   const alumno = await resumenPorId(fila.alumno_id);
   return NextResponse.json({

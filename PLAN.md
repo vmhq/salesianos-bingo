@@ -4,6 +4,7 @@
 - 1 entrada = 1 cartón = 2 personas. **Sin tope** de entradas.
 - Las compras se asocian al **RUT del alumno**. Un RUT puede comprar sin tope (máx. `MAX_POR_COMPRA` por transacción, pero puede repetir).
 - **Un solo QR por alumno**, que cubre todas sus entradas pagadas. En la puerta se ve “pagadas / entregadas” y se entregan los cartones pendientes.
+- **Correos autorizados por RUT**: el correo de la primera compra pagada queda autorizado. Para volver a comprar con ese RUT hay que usar un correo autorizado; si se paga con otro (compras simultáneas o venta presencial), el pago se registra pero el **QR queda retenido** y no se muestra ni se envía hasta que el admin lo autorice. `/reenviar` solo envía a correos autorizados.
 - Precio editable desde `/admin` (tabla `configuracion`); `PRECIO_ENTRADA` es solo el valor de respaldo.
 
 ## Arquitectura
@@ -45,7 +46,7 @@
 ## Venta presencial (efectivo y POS)
 - Pestaña **Venta presencial** en `/admin`: RUT, alumno, curso, correo opcional, cantidad, medio (efectivo/POS, con N° de comprobante).
 - Se registra como compra **pagada** (`medio_pago`), con opción de **marcar los cartones como entregados** en el mismo paso.
-- Si hay correo, se envía el mismo QR del alumno (sirve para todas sus entradas).
+- Si hay correo, se envía el mismo QR del alumno (sirve para todas sus entradas), solo si el correo está autorizado para ese RUT.
 - El formulario genera un id único: un doble clic o reintento **no duplica** la venta.
 - **Caja de hoy**: totales de efectivo, POS y Mercado Pago del día (hora de Chile) para cuadrar al cierre.
 

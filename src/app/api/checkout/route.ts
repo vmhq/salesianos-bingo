@@ -6,6 +6,7 @@ import { crearPreferencia } from "@/lib/mercadopago";
 import { normalizarRut } from "@/lib/rut";
 import { esCursoValido } from "@/lib/cursos";
 import { precioActual } from "@/lib/precio";
+import { enmascararCorreo } from "@/lib/correo";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +37,22 @@ export async function POST(req: Request) {
   if (!rut) return NextResponse.json({ error: "El RUT del alumno no es válido." }, { status: 400 });
   if (datos.cantidad > config.maxPorCompra) {
     return NextResponse.json({ error: `Máximo ${config.maxPorCompra} entradas por compra.` }, { status: 400 });
+  }
+
+  // Si el RUT ya tiene compras pagadas, solo se puede volver a comprar con un correo autorizado
+  // (evita que un tercero pague 1 entrada con el RUT de otro alumno y reciba su QR).
+  const { data: existente, error: errAlumno } = await db()
+    .from("alumnos").select("id, correos_autorizados(email)").eq("rut", rut).maybeSingle();
+  if (errAlumno) {
+    console.error("checkout correos", errAlumno);
+    return NextResponse.json({ error: "No pudimos crear la compra. Intenta nuevamente." }, { status: 500 });
+  }
+  const autorizados = ((existente?.correos_autorizados as { email: string }[] | undefined) || []).map((c) => c.email);
+  if (autorizados.length > 0 && !autorizados.includes(datos.email)) {
+    return NextResponse.json({
+      error: `Este RUT ya tiene entradas compradas con otro correo (${enmascararCorreo(autorizados[0])}). ` +
+        "Usa ese mismo correo para comprar más, o escribe a la organización para autorizar uno nuevo.",
+    }, { status: 409 });
   }
 
   const precio = await precioActual();

@@ -47,24 +47,29 @@ export function validarFirmaMP(opts: {
   });
 }
 
-/** Firma simple para cookies de sesión: "<rol>.<exp>.<hmac>" */
-export function firmarSesion(rol: string, expSeg: number, secret: string): string {
-  const base = `${rol}.${expSeg}`;
+/** Firma simple para cookies de sesión: "<rol>.<versión>.<exp>.<hmac>" */
+export function firmarSesion(rol: string, version: number, expSeg: number, secret: string): string {
+  const base = `${rol}.${version}.${expSeg}`;
   const mac = createHmac("sha256", secret).update(base).digest("base64url");
   return `${base}.${mac}`;
 }
 
-export function verificarSesion(valor: string | undefined, secret: string, ahoraSeg = Math.floor(Date.now() / 1000)): string | null {
+/** Devuelve el rol y la versión de la sesión, o null si la firma no es válida o expiró. */
+export function verificarSesion(
+  valor: string | undefined, secret: string, ahoraSeg = Math.floor(Date.now() / 1000),
+): { rol: string; version: number } | null {
   if (!valor) return null;
   const partes = valor.split(".");
-  if (partes.length !== 3) return null;
-  const [rol, exp, mac] = partes;
-  const esperado = createHmac("sha256", secret).update(`${rol}.${exp}`).digest("base64url");
+  if (partes.length !== 4) return null;
+  const [rol, version, exp, mac] = partes;
+  const esperado = createHmac("sha256", secret).update(`${rol}.${version}.${exp}`).digest("base64url");
   const a = Buffer.from(esperado);
   const b = Buffer.from(mac);
   if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
-  if (Number(exp) < ahoraSeg) return null;
-  return rol;
+  if (!(Number(exp) >= ahoraSeg)) return null;
+  const v = Number(version);
+  if (!Number.isInteger(v)) return null;
+  return { rol, version: v };
 }
 
 /** Comparación de contraseñas en tiempo constante */

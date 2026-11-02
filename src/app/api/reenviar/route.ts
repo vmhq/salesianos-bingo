@@ -22,9 +22,14 @@ export async function POST(req: Request) {
   const alumno = await resumenPorRut(rut);
   if (!alumno || (alumno.pagadas < 1 && alumno.presenciales < 1)) return NextResponse.json(RESPUESTA);
 
+  // Solo se reenvía a correos autorizados para el RUT (no a compras con el QR retenido)
+  const { data: autorizado } = await db()
+    .from("correos_autorizados").select("email").eq("alumno_id", alumno.id).eq("email", datos.email).maybeSingle();
+  if (!autorizado) return NextResponse.json(RESPUESTA);
+
   const { data: compras } = await db()
-    .from("compras").select("id, comprador_nombre, cantidad")
-    .eq("alumno_id", alumno.id).eq("estado", "pagado").eq("comprador_email", datos.email)
+    .from("compras").select("id, comprador_nombre, cantidad, tipo_entrada")
+    .eq("alumno_id", alumno.id).eq("estado", "pagado").eq("comprador_email", datos.email).eq("qr_retenido", false)
     .order("pagado_at", { ascending: false }).limit(1);
   const compra = compras?.[0];
   if (!compra) return NextResponse.json(RESPUESTA);
@@ -37,6 +42,7 @@ export async function POST(req: Request) {
       compradorNombre: compra.comprador_nombre,
       alumno,
       cantidadCompra: compra.cantidad,
+      tipo: compra.tipo_entrada,
       idempotencia: `reenvio-${alumno.id}-${datos.email}-${hora}`,
     });
   } catch (e) {

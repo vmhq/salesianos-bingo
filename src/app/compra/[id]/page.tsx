@@ -38,7 +38,19 @@ export default async function CompraPage({
   return (
     <main>
       <h1>Tu compra</h1>
-      {compra.estado === "pagado" && alumno ? (
+      {compra.estado === "pagado" && compra.qr_retenido ? (
+        <div className="card">
+          <div className="aviso">
+            ✅ Recibimos tu pago, pero <strong>este RUT ya tiene entradas compradas con otro correo</strong>.
+            Por seguridad, el QR solo se entrega a los correos registrados en la primera compra.
+          </div>
+          <p>
+            La organización revisará tu compra y, si corresponde, te enviaremos el QR a{" "}
+            <strong>{compra.comprador_email}</strong>. Si fue un error, la compra se puede reembolsar.
+          </p>
+          <Link className="btn sec" href="/">Volver al inicio</Link>
+        </div>
+      ) : compra.estado === "pagado" && alumno ? (
         <div className="card centro">
           <div className="exito">✅ ¡Pago confirmado!</div>
           <p style={{ marginTop: 16 }}>
