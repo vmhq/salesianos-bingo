@@ -160,7 +160,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <div className="tabla">
           <table>
             <thead>
-              <tr><th>Fecha</th><th>Alumno</th><th>Comprador</th><th>Cant.</th><th>Monto</th><th>Medio / tipo</th><th>Estado</th><th>Correo</th></tr>
+              <tr><th>Fecha</th><th>Alumno</th><th>Comprador</th><th>Cant.</th><th>Monto</th><th>Medio / tipo</th><th>Cajero</th><th>Estado</th><th>Correo</th></tr>
             </thead>
             <tbody>
               {((compras || []) as FilaCompra[]).map((c) => (
@@ -171,6 +171,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   <td>{c.cantidad}</td>
                   <td>${c.monto.toLocaleString("es-CL")}</td>
                   <td><div className="pila"><span className={`chip medio-${c.medio_pago}`}>{NOMBRE_MEDIO[c.medio_pago]}</span><span className="muted">{c.tipo_entrada === "ingreso" ? "solo ingreso" : "con cartón"}</span></div></td>
+                  <td><Cajero registradoPor={c.registrado_por} /></td>
                   <td><div className="pila"><span className={`chip ${c.estado}`}>{c.estado}</span>{c.qr_retenido && c.estado === "pagado" && c.alumnos && <Link className="chip pendiente" href={`/admin?rut=${encodeURIComponent(c.alumnos.rut)}#alumno`}>🔒 QR retenido</Link>}{c.mp_payment_id && <span className="muted">MP {c.mp_payment_id}</span>}</div></td>
                   <td>{c.estado !== "pagado" || !c.comprador_email ? "—" : c.email_enviado_at ? "✅" : <span title={c.email_error || ""}>❌</span>}</td>
                 </tr>
@@ -181,4 +182,14 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       </div>
     </main>
   );
+}
+
+/** registrado_por = "rol" o "rol:puesto" (el puesto/persona es opcional). Las compras online no lo tienen. */
+function Cajero({ registradoPor }: { registradoPor: string | null }) {
+  if (!registradoPor) return <span className="muted">—</span>;
+  const [rol, ...resto] = registradoPor.split(":");
+  const puesto = resto.join(":").trim();
+  return puesto
+    ? <div className="pila"><span>{puesto}</span><span className="muted">{rol}</span></div>
+    : <span className="muted">{rol}</span>;
 }
