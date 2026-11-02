@@ -3,14 +3,9 @@ import { config } from "@/lib/config";
 import { db } from "@/lib/db";
 import { igualSeguro } from "@/lib/firma";
 import { iniciarSesion } from "@/lib/sesion";
+import { ipCliente } from "@/lib/proteccion";
 
 export const dynamic = "force-dynamic";
-
-/** IP del cliente. En Vercel, x-real-ip / x-forwarded-for los fija la plataforma (no el cliente). */
-function ipCliente(req: Request): string {
-  const ip = req.headers.get("x-real-ip") || req.headers.get("x-forwarded-for")?.split(",")[0];
-  return (ip || "desconocida").trim().slice(0, 64);
-}
 
 export async function POST(req: Request) {
   const { password } = (await req.json().catch(() => ({}))) as { password?: string };

@@ -69,6 +69,8 @@ const s = /^[=+\-@\t\r]/.test(s0) ? `'${s0}` : s0;
 
 ### M2. La firma del webhook es opcional y sin control de antigüedad
 
+> ✅ **Mitigado**: en producción, sin `MP_WEBHOOK_SECRET` el aviso se rechaza (503); las firmas de más de 24 h se rechazan (`firma_vencida`, visible en las alertas de `/admin`).
+
 **Dónde:** `src/app/api/webhooks/mercadopago/route.ts`, `src/lib/config.ts`
 
 Si `MP_WEBHOOK_SECRET` no está configurada, se aceptan avisos **sin firma**; además no se pasa `toleranciaSeg`, por lo que un aviso firmado se puede reenviar indefinidamente. El impacto está mitigado porque siempre se consulta el pago real en la API de MP, pero cualquiera puede forzar llamadas a la API y llenar la tabla `eventos_pago`.
@@ -76,6 +78,8 @@ Si `MP_WEBHOOK_SECRET` no está configurada, se aceptan avisos **sin firma**; ad
 **Recomendación:** fallar cerrado (responder 401 si falta el secreto en producción) y pasar `toleranciaSeg: 300`.
 
 ### M3. "Secuestro" de RUT y spam en el checkout
+
+> 🟡 **Parcialmente mitigado** (migración `0009_limite_peticiones.sql`): máximo 15 intentos de compra por IP cada 10 min y CAPTCHA Cloudflare Turnstile opcional. Un nombre/curso falso se corrige a mano en `/admin` → *Alumnos, correos y QR*. **Pendiente:** crear el alumno recién con el primer pago.
 
 **Dónde:** `src/app/api/checkout/route.ts`, `crear_compra`
 
@@ -85,6 +89,8 @@ Si `MP_WEBHOOK_SECRET` no está configurada, se aceptan avisos **sin firma**; ad
 **Recomendación:** crear el alumno recién cuando el **primer pago** se aprueba (o permitir que un pago aprobado corrija nombre/curso si no hay otro pago previo); añadir rate limit por IP y un CAPTCHA ligero (Cloudflare Turnstile).
 
 ### M4. Faltan cabeceras de seguridad HTTP
+
+> ✅ **Mitigado**: `next.config.ts` envía `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, HSTS y `noindex` + `no-referrer` en páginas privadas. (No se incluyó un CSP de scripts porque Next.js necesita scripts en línea; requeriría nonces.)
 
 **Dónde:** `next.config.ts`
 
@@ -117,6 +123,8 @@ Añadir también `X-Robots-Tag: noindex` para `/entrada/*` y `/compra/*`.
 `/entrada/<token>` y `/compra/<id>` muestran nombre, curso y **RUT** de un menor a cualquiera que tenga el enlace (que puede quedar en historiales o reenviarse). `/compra/<id>` además consulta la API de MP en cada visita mientras la compra esté pendiente. Recomendación: enmascarar el RUT (`12.***.**8-K`), `noindex`, `Cache-Control: no-store` y limitar la frecuencia de conciliación por compra.
 
 ### B3. `/api/reenviar` sin límite de peticiones
+
+> 🟡 **Parcialmente mitigado**: máximo 5 solicitudes por IP cada 15 min.
 La respuesta es uniforme (bien), pero la diferencia de tiempo cuando sí se envía un correo permite inferir qué combinaciones RUT+correo existen, y no hay rate limit. Recomendación: rate limit por IP y enviar el correo en segundo plano (`after()` de Next) para igualar tiempos.
 
 ### B4. Mensajes internos expuestos
