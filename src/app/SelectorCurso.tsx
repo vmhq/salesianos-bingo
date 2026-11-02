@@ -1,4 +1,4 @@
-import { GRUPOS_CURSOS } from "@/lib/cursos";
+import { esCursoValido, GRUPOS_CURSOS } from "@/lib/cursos";
 
 /** Lista desplegable de cursos (agrupada por HC / TP). Sirve en formularios controlados o no controlados. */
 export default function SelectorCurso(props: {
@@ -6,6 +6,8 @@ export default function SelectorCurso(props: {
   name?: string;
   required?: boolean;
   value?: string;
+  /** valor inicial en modo no controlado (si no es un curso válido, queda sin elegir) */
+  defaultValue?: string;
   onChange?: (v: string) => void;
 }) {
   const controlado = props.value !== undefined;
@@ -14,7 +16,7 @@ export default function SelectorCurso(props: {
       id={props.id}
       name={props.name}
       required={props.required}
-      {...(controlado ? { value: props.value } : { defaultValue: "" })}
+      {...(controlado ? { value: props.value } : { defaultValue: props.defaultValue && esCursoValido(props.defaultValue) ? props.defaultValue : "" })}
       onChange={props.onChange ? (e) => props.onChange!(e.target.value) : undefined}
     >
       <option value="" disabled={props.required}>— Elige el curso —</option>

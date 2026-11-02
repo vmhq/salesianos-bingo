@@ -6,6 +6,7 @@ import { formatearRut } from "@/lib/rut";
 import { rolActual } from "@/lib/sesion";
 import Login from "../Login";
 import AccionesAdmin from "./AccionesAdmin";
+import GestionAlumno from "./GestionAlumno";
 import PrecioAdmin from "./PrecioAdmin";
 import VentaPresencial from "./VentaPresencial";
 import { precios } from "@/lib/precio";
@@ -30,11 +31,11 @@ function inicioDiaSantiago(): Date {
 
 type FilaCompra = Compra & { alumnos: { rut: string; nombre: string; curso: string } | null };
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ q?: string; tab?: string }> }) {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ q?: string; tab?: string; rut?: string }> }) {
   const rol = await rolActual();
   if (rol !== "admin") return <Login titulo="Panel de administración" />;
 
-  const { q = "", tab } = await searchParams;
+  const { q = "", tab, rut: rutFicha = "" } = await searchParams;
   const [s, precio] = await Promise.all([estadisticas(config.reservaMin), precios()]);
   const personasPermitidas = s.vendidas * 2 + s.presenciales;
   const encabezado = (
@@ -127,6 +128,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   }
   const { data: compras } = await consulta;
 
+  const { data: retenidas } = await db()
+    .from("compras").select("*, alumnos(rut, nombre, curso)")
+    .eq("estado", "pagado").eq("qr_retenido", true)
+    .order("pagado_at", { ascending: false }).limit(50);
+
   const { data: eventos } = await db()
     .from("eventos_pago").select("*")
     .in("resultado", ["firma_invalida", "monto_invalido", "sin_compra", "error"])
@@ -169,9 +175,31 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <div className="stat"><div className="v">{s.ingresados} / {personasPermitidas}</div><div className="l">Personas ingresadas</div></div>
         <div className="stat"><div className="v">{s.pendientes}</div><div className="l">Compras pendientes</div></div>
         <div className="stat"><div className="v">{s.correos_fallidos}</div><div className="l">Correos sin enviar</div></div>
+        <div className="stat"><div className="v">{s.retenidas ?? 0}</div><div className="l">🔒 QR retenidos</div></div>
       </div>
 
       <AccionesAdmin />
+
+      {retenidas && retenidas.length > 0 && (
+        <div className="card">
+          <h2>🔒 QR retenidos por revisar</h2>
+          <p className="muted" style={{ marginTop: 0, fontSize: "0.85rem" }}>
+            Pagos con un correo que no está autorizado para ese RUT. Abre cada uno para autorizarlo o reembolsarlo en Mercado Pago.
+          </p>
+          <ul style={{ margin: 0, paddingLeft: 18 }}>
+            {(retenidas as FilaCompra[]).map((c) => c.alumnos && (
+              <li key={c.id} style={{ marginBottom: 4 }}>
+                <Link href={`/admin?rut=${encodeURIComponent(c.alumnos.rut)}#alumno`}>
+                  {c.alumnos.nombre} ({formatearRut(c.alumnos.rut)})
+                </Link>{" "}
+                · pagó {c.comprador_nombre} &lt;{c.comprador_email}&gt; · {c.cantidad} entrada(s)
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <GestionAlumno key={rutFicha} rutInicial={rutFicha} />
 
       {eventos && eventos.length > 0 && (
         <div className="card">
@@ -212,7 +240,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   <td>{c.cantidad}</td>
                   <td>${c.monto.toLocaleString("es-CL")}</td>
                   <td><span className={`chip medio-${c.medio_pago}`}>{NOMBRE_MEDIO[c.medio_pago]}</span><br /><span className="muted">{c.tipo_entrada === "ingreso" ? "solo ingreso" : "con cartón"}</span></td>
-                  <td><span className={`chip ${c.estado}`}>{c.estado}</span>{c.mp_payment_id && <><br /><span className="muted">MP {c.mp_payment_id}</span></>}</td>
+                  <td><span className={`chip ${c.estado}`}>{c.estado}</span>{c.qr_retenido && c.estado === "pagado" && c.alumnos && <><br /><Link className="chip pendiente" href={`/admin?rut=${encodeURIComponent(c.alumnos.rut)}#alumno`}>🔒 QR retenido</Link></>}{c.mp_payment_id && <><br /><span className="muted">MP {c.mp_payment_id}</span></>}</td>
                   <td>{c.estado !== "pagado" || !c.comprador_email ? "—" : c.email_enviado_at ? "✅" : <span title={c.email_error || ""}>❌</span>}</td>
                 </tr>
               ))}

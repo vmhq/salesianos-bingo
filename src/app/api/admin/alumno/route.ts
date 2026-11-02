@@ -1,0 +1,109 @@
+import { randomBytes } from "node:crypto";
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { correosAutorizados, db, resumenPorRut, type Compra } from "@/lib/db";
+import { enviarCorreoCompra, enviarQrAutorizados } from "@/lib/pagos";
+import { normalizarRut } from "@/lib/rut";
+import { esCursoValido } from "@/lib/cursos";
+import { exigirRol } from "@/lib/sesion";
+
+export const dynamic = "force-dynamic";
+
+/** Ficha de un RUT: datos del alumno, correos autorizados y compras (para corregir a mano). */
+async function ficha(rut: string) {
+  const alumno = await resumenPorRut(rut);
+  if (!alumno) return null;
+  const [correos, { data: compras, error }] = await Promise.all([
+    correosAutorizados(alumno.id),
+    db().from("compras")
+      .select("id, created_at, comprador_nombre, comprador_email, cantidad, monto, estado, medio_pago, tipo_entrada, qr_retenido, email_enviado_at")
+      .eq("alumno_id", alumno.id).order("created_at", { ascending: false }).limit(100),
+  ]);
+  if (error) throw error;
+  return {
+    alumno: {
+      id: alumno.id, rut: alumno.rut, nombre: alumno.nombre, curso: alumno.curso,
+      qr: alumno.qr_token.slice(-6), pagadas: alumno.pagadas, presenciales: alumno.presenciales,
+      entregadas: alumno.entregadas, ingresados: alumno.ingresados,
+    },
+    correos,
+    compras: (compras || []) as Pick<Compra,
+      "id" | "created_at" | "comprador_nombre" | "comprador_email" | "cantidad" | "monto" | "estado" |
+      "medio_pago" | "tipo_entrada" | "qr_retenido" | "email_enviado_at">[],
+  };
+}
+
+export async function GET(req: Request) {
+  if (!(await exigirRol("admin"))) return NextResponse.json({ error: "Sesión expirada" }, { status: 401 });
+  const rut = normalizarRut(new URL(req.url).searchParams.get("rut") || "");
+  if (!rut) return NextResponse.json({ error: "RUT no válido" }, { status: 400 });
+  const f = await ficha(rut);
+  if (!f) return NextResponse.json({ error: "No hay compras con ese RUT" }, { status: 404 });
+  return NextResponse.json(f);
+}
+
+const Correo = z.string().trim().toLowerCase().pipe(z.email());
+const Accion = z.discriminatedUnion("accion", [
+  z.object({ accion: z.literal("agregar_correo"), rut: z.string(), email: Correo }),
+  z.object({ accion: z.literal("quitar_correo"), rut: z.string(), email: Correo }),
+  z.object({ accion: z.literal("regenerar_qr"), rut: z.string(), enviar: z.boolean() }),
+  z.object({
+    accion: z.literal("editar_alumno"), rut: z.string(),
+    nombre: z.string().trim().min(3).max(100),
+    curso: z.string().trim().refine(esCursoValido, "Curso no válido"),
+  }),
+]);
+
+export async function POST(req: Request) {
+  if (!(await exigirRol("admin"))) return NextResponse.json({ error: "Sesión expirada" }, { status: 401 });
+  let d: z.infer<typeof Accion>;
+  try {
+    d = Accion.parse(await req.json());
+  } catch {
+    return NextResponse.json({ error: "Datos inválidos (revisa el correo, nombre o curso)." }, { status: 400 });
+  }
+  const rut = normalizarRut(d.rut);
+  const alumno = rut ? await resumenPorRut(rut) : null;
+  if (!rut || !alumno) return NextResponse.json({ error: "Alumno no encontrado" }, { status: 404 });
+
+  let mensaje = "";
+  switch (d.accion) {
+    case "agregar_correo": {
+      const { error } = await db().from("correos_autorizados")
+        .upsert({ alumno_id: alumno.id, email: d.email, origen: "admin", agregado_por: "admin" }, { ignoreDuplicates: true });
+      if (error) throw error;
+      // Libera las compras retenidas de ese correo y les envía el QR
+      const { data: liberadas } = await db().from("compras")
+        .update({ qr_retenido: false, updated_at: new Date().toISOString() })
+        .eq("alumno_id", alumno.id).eq("comprador_email", d.email).eq("qr_retenido", true).select("id");
+      let enviados = 0;
+      for (const c of liberadas || []) if (await enviarCorreoCompra(c.id)) enviados++;
+      mensaje = `Correo autorizado.${liberadas?.length ? ` ${liberadas.length} compra(s) liberada(s), ${enviados} QR enviado(s).` : ""}`;
+      break;
+    }
+    case "quitar_correo": {
+      const { error } = await db().from("correos_autorizados").delete().eq("alumno_id", alumno.id).eq("email", d.email);
+      if (error) throw error;
+      mensaje = "Correo quitado. Ojo: si esa persona ya tenía el QR, regenéralo para que el anterior deje de servir.";
+      break;
+    }
+    case "regenerar_qr": {
+      const { error } = await db().from("alumnos").update({ qr_token: randomBytes(16).toString("hex") }).eq("id", alumno.id);
+      if (error) throw error;
+      const enviados = d.enviar ? await enviarQrAutorizados(alumno.id) : 0;
+      mensaje = `QR nuevo generado: el anterior ya no sirve.${d.enviar ? ` Enviado a ${enviados} correo(s) autorizado(s).` : ""}`;
+      break;
+    }
+    case "editar_alumno": {
+      const { error } = await db().from("alumnos").update({ nombre: d.nombre, curso: d.curso }).eq("id", alumno.id);
+      if (error) throw error;
+      mensaje = "Datos del alumno actualizados.";
+      break;
+    }
+  }
+  await db().from("eventos_pago").insert({
+    origen: "admin", payment_id: null, resultado: `admin_${d.accion}`,
+    detalle: { alumno: alumno.id, ...("email" in d ? { email: d.email } : {}) },
+  });
+  return NextResponse.json({ ok: true, mensaje, ...(await ficha(rut)) });
+}

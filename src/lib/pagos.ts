@@ -1,5 +1,5 @@
 import "server-only";
-import { db, registrarEvento, resumenPorId, type Compra } from "./db";
+import { correosAutorizados, db, registrarEvento, resumenPorId, type Compra } from "./db";
 import { buscarPagosPorReferencia, obtenerPago, type PagoMP } from "./mercadopago";
 import { enviarCorreoEntrada } from "./email";
 
@@ -16,7 +16,7 @@ export async function obtenerCompra(id: string): Promise<Compra | null> {
 export async function enviarCorreoCompra(compraId: string): Promise<boolean> {
   try {
     const compra = await obtenerCompra(compraId);
-    if (!compra || compra.estado !== "pagado" || !compra.comprador_email) return false;
+    if (!compra || compra.estado !== "pagado" || !compra.comprador_email || compra.qr_retenido) return false;
     const alumno = await resumenPorId(compra.alumno_id);
     if (!alumno) return false;
     await enviarCorreoEntrada({
@@ -131,7 +131,7 @@ export async function conciliarTodo(): Promise<{ revisadas: number; correos: num
   }
 
   const { data: sinCorreo } = await db()
-    .from("compras").select("id").eq("estado", "pagado").is("email_enviado_at", null).not("comprador_email", "is", null).limit(200);
+    .from("compras").select("id").eq("estado", "pagado").eq("qr_retenido", false).is("email_enviado_at", null).not("comprador_email", "is", null).limit(200);
   let correos = 0;
   for (const c of sinCorreo || []) if (await enviarCorreoCompra(c.id)) correos++;
 
@@ -141,4 +141,32 @@ export async function conciliarTodo(): Promise<{ revisadas: number; correos: num
     .eq("estado", "pendiente").lt("created_at", limite).select("id");
 
   return { revisadas, correos, expiradas: exp?.length || 0 };
+}
+
+/** Envía el QR (vigente) a cada correo autorizado del alumno. Devuelve cuántos se enviaron. */
+export async function enviarQrAutorizados(alumnoId: string, motivo = "qr-nuevo"): Promise<number> {
+  const alumno = await resumenPorId(alumnoId);
+  if (!alumno) return 0;
+  let enviados = 0;
+  for (const email of await correosAutorizados(alumnoId)) {
+    const { data } = await db().from("compras").select("comprador_nombre, cantidad, tipo_entrada")
+      .eq("alumno_id", alumnoId).eq("estado", "pagado").eq("comprador_email", email)
+      .order("pagado_at", { ascending: false }).limit(1);
+    const compra = data?.[0];
+    try {
+      await enviarCorreoEntrada({
+        para: email,
+        compradorNombre: compra?.comprador_nombre || "",
+        alumno,
+        cantidadCompra: compra?.cantidad ?? 0,
+        tipo: compra?.tipo_entrada,
+        actualizado: true,
+        idempotencia: `${motivo}-${alumnoId}-${email}-${alumno.qr_token}`,
+      });
+      enviados++;
+    } catch (e) {
+      console.error("enviarQrAutorizados", alumnoId, e);
+    }
+  }
+  return enviados;
 }

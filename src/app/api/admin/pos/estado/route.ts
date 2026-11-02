@@ -31,7 +31,7 @@ export async function GET(req: Request) {
     monto: compra.monto,
     cantidad: compra.cantidad,
     ingresar: compra.entregar_al_pagar,
-    correo: !compra.comprador_email ? "sin_correo" : compra.email_enviado_at ? "enviado" : "error",
+    correo: !compra.comprador_email ? "sin_correo" : compra.qr_retenido ? "retenido" : compra.email_enviado_at ? "enviado" : "error",
     alumno: alumno && { nombre: alumno.nombre, curso: alumno.curso, rut: alumno.rut },
   });
 }

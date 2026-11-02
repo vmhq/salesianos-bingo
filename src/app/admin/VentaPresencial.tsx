@@ -15,7 +15,7 @@ type Medio = "point" | "efectivo" | "pos";
 
 type Resultado = {
   duplicado?: boolean; monto: number; cantidad: number; ingresar: boolean; medio: Medio;
-  correo: "enviado" | "sin_correo" | "error" | "ya_registrada";
+  correo: "enviado" | "sin_correo" | "error" | "ya_registrada" | "retenido";
   alumno: { nombre: string; curso: string; rut: string } | null;
 };
 
@@ -201,6 +201,12 @@ export default function VentaPresencial({ precio }: { precio: number }) {
           )}
           {res.correo === "enviado" && <div className="exito">📩 QR enviado por correo</div>}
           {res.correo === "error" && <div className="aviso">El correo aún no se envía.</div>}
+          {res.correo === "retenido" && (
+            <div className="aviso">
+              🔒 QR no enviado: ese correo no está autorizado para este RUT. Si la persona es de la familia,
+              autorízalo en <strong>Resumen → Alumnos, correos y QR</strong>.
+            </div>
+          )}
         </div>
         <button className="btn" onClick={nuevaVenta}>➕ Nueva venta</button>
       </div>

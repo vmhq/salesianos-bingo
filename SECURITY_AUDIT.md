@@ -19,6 +19,8 @@ La base es sólida: RLS activado sin políticas en todas las tablas, funciones `
 
 ### A1. Cualquiera puede obtener el QR de otro alumno pagando 1 entrada con su RUT
 
+> ✅ **Mitigado** (migración `0007_correos_autorizados.sql`): el correo de la primera compra pagada queda autorizado; con otro correo el checkout se rechaza y, si igual se paga (compras simultáneas o venta presencial), el QR queda **retenido** hasta que el admin lo revise en `/admin` → *Alumnos, correos y QR*.
+
 **Dónde:** `crear_compra` (`supabase/migrations/0002_precio_editable_sin_tope.sql`), `src/app/compra/[id]/page.tsx`, `src/lib/email.ts`, vista `resumen_alumnos`.
 
 El modelo es "1 RUT = 1 alumno = 1 QR", y el QR vale por **todas** las entradas pagadas de ese RUT. `crear_compra` reutiliza el alumno existente (`on conflict (rut) do update`), así que:
