@@ -9,11 +9,15 @@
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "salesianos-bingo" }],
+  // Dominio de producción (declararlo evita que un deploy lo desconecte)
+  "routes": [{ "pattern": "bingosdb.vmhq.cl", "custom_domain": true }],
   // Cloudflare Email Service (correo principal; Resend queda de respaldo)
   "send_email": [{ "name": "EMAIL" }],
   // Conciliación diaria (reemplaza al cron de vercel.json). Hora UTC.
   "triggers": { "crons": ["0 9 * * *"] },
   "observability": { "enabled": true },
+  // Conserva las variables cargadas en el panel al desplegar (sin esto, cada deploy las borraría)
+  "keep_vars": true,
   // Variables no secretas. Los secretos se cargan con `npx wrangler secret put NOMBRE` o en el panel.
   "vars": {
     "BASE_URL": "https://bingosdb.vmhq.cl"

@@ -22,16 +22,27 @@ test("Resend: QR incrustado con content_id y sin reply_to si no hay", () => {
   });
 });
 
-test("Cloudflare: QR incrustado con disposition inline y contentId", () => {
-  assert.deepEqual(mensajeCloudflare({ ...base, responderA: "centro@vmhq.cl" }), {
+test("Cloudflare: QR incrustado en bytes (no texto base64), con disposition inline y contentId", () => {
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]); // firma PNG
+  const m = mensajeCloudflare({
+    ...base,
+    responderA: "centro@vmhq.cl",
+    imagenes: [{ nombreArchivo: "entrada-qr.png", tipo: "image/png", contenidoBase64: png.toString("base64"), contentId: "qr-entrada" }],
+  });
+  const { attachments, ...resto } = m;
+  assert.deepEqual(resto, {
     from: "Bingo <bingo@vmhq.cl>",
     to: "familia@gmail.com",
     replyTo: "centro@vmhq.cl",
     subject: "Tu entrada",
     html: '<img src="cid:qr-entrada">',
     text: "Tu QR",
-    attachments: [{ filename: "entrada-qr.png", content: "iVBOR", type: "image/png", disposition: "inline", contentId: "qr-entrada" }],
   });
+  assert.equal(attachments!.length, 1);
+  const { content, ...meta } = attachments![0];
+  assert.deepEqual(meta, { filename: "entrada-qr.png", type: "image/png", disposition: "inline", contentId: "qr-entrada" });
+  assert.ok(content instanceof Uint8Array);
+  assert.deepEqual(Buffer.from(content), png);
 });
 
 test("Resend usa reply_to y Cloudflare omite adjuntos si no hay imágenes", () => {
