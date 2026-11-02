@@ -3,14 +3,19 @@ import { config } from "@/lib/config";
 import { db } from "@/lib/db";
 import { igualSeguro } from "@/lib/firma";
 import { iniciarSesion } from "@/lib/sesion";
-import { ipCliente } from "@/lib/proteccion";
+import { ipCliente, verificarCaptcha } from "@/lib/proteccion";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
-  const { password } = (await req.json().catch(() => ({}))) as { password?: string };
+  const { password, captcha } = (await req.json().catch(() => ({}))) as { password?: string; captcha?: string };
   const p = String(password || "");
   const ip = ipCliente(req);
+
+  // CAPTCHA (si está configurado): se revisa antes de contar el intento, así un bot no bloquea la IP
+  if (!(await verificarCaptcha(typeof captcha === "string" ? captcha : undefined, ip))) {
+    return NextResponse.json({ error: "No pudimos verificar que no eres un robot. Recarga la página e inténtalo de nuevo." }, { status: 400 });
+  }
 
   // Límite de intentos: se registra el intento ANTES de revisar la contraseña (atómico en la BD)
   const { data: permiso, error } = await db().rpc("intento_login", { p_ip: ip });

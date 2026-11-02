@@ -21,7 +21,7 @@ Ver [PLAN.md](PLAN.md) para la arquitectura y las medidas contra fallos.
    - Copia la *clave secreta* en `MP_WEBHOOK_SECRET`.
 4. **Resend**: verifica tu dominio y usa un remitente de ese dominio en `EMAIL_FROM`
    (sin dominio verificado, Resend solo envía a tu propio correo).
-5. **Anti-bots (opcional)**: crea un widget en Cloudflare → Turnstile y define `NEXT_PUBLIC_TURNSTILE_SITE_KEY`
+5. **Anti-bots (opcional)**: CAPTCHA en compra, reenvío de QR y login de admin/staff. Crea un widget en Cloudflare → Turnstile y define `NEXT_PUBLIC_TURNSTILE_SITE_KEY`
    y `TURNSTILE_SECRET_KEY` en Vercel (requiere volver a desplegar). Sin ellas, queda solo el límite de compras por IP.
 
 ## Desarrollo

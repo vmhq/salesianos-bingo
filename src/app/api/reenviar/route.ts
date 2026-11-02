@@ -3,11 +3,15 @@ import { z } from "zod";
 import { db, resumenPorRut } from "@/lib/db";
 import { enviarCorreoEntrada } from "@/lib/email";
 import { normalizarRut } from "@/lib/rut";
-import { ipCliente, permitirPeticion } from "@/lib/proteccion";
+import { ipCliente, permitirPeticion, verificarCaptcha } from "@/lib/proteccion";
 
 export const dynamic = "force-dynamic";
 
-const Esquema = z.object({ rut: z.string().max(20), email: z.string().trim().toLowerCase().pipe(z.email()) });
+const Esquema = z.object({
+  rut: z.string().max(20),
+  email: z.string().trim().toLowerCase().pipe(z.email()),
+  captcha: z.string().max(2048).optional(), // token de Cloudflare Turnstile (si está activado)
+});
 const RESPUESTA = { ok: true, mensaje: "Si los datos coinciden con una compra pagada, te enviamos el QR a ese correo 📩" };
 
 export async function POST(req: Request) {
@@ -17,8 +21,12 @@ export async function POST(req: Request) {
   } catch {
     return NextResponse.json({ error: "Revisa el RUT y el correo." }, { status: 400 });
   }
-  if (!(await permitirPeticion(`reenviar:${ipCliente(req)}`, 5, 15))) {
+  const ip = ipCliente(req);
+  if (!(await permitirPeticion(`reenviar:${ip}`, 5, 15))) {
     return NextResponse.json({ error: "Demasiadas solicitudes. Espera unos minutos e inténtalo de nuevo." }, { status: 429 });
+  }
+  if (!(await verificarCaptcha(datos.captcha, ip))) {
+    return NextResponse.json({ error: "No pudimos verificar que no eres un robot. Recarga la página e inténtalo de nuevo." }, { status: 400 });
   }
   const rut = normalizarRut(datos.rut);
   if (!rut) return NextResponse.json({ error: "El RUT no es válido." }, { status: 400 });

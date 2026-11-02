@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import Captcha, { reiniciarCaptcha } from "../Captcha";
 
 export default function Reenviar() {
   const [msg, setMsg] = useState("");
@@ -16,7 +17,7 @@ export default function Reenviar() {
       const res = await fetch("/api/reenviar", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rut: f.get("rut"), email: f.get("email") }),
+        body: JSON.stringify({ rut: f.get("rut"), email: f.get("email"), captcha: f.get("cf-turnstile-response") || undefined }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Error");
@@ -25,6 +26,7 @@ export default function Reenviar() {
       setError(err instanceof Error ? err.message : "Error");
     } finally {
       setEnviando(false);
+      reiniciarCaptcha(); // el token del CAPTCHA es de un solo uso
     }
   }
 
@@ -37,6 +39,7 @@ export default function Reenviar() {
         <input id="rut" name="rut" required placeholder="12.345.678-9" />
         <label htmlFor="email">Correo usado en la compra</label>
         <input id="email" name="email" type="email" required />
+        <Captcha />
         {error && <div className="error">{error}</div>}
         {msg && <div className="exito">{msg}</div>}
         <button className="btn" disabled={enviando}>{enviando ? "Enviando…" : "Reenviar QR"}</button>
