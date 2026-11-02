@@ -5,6 +5,7 @@ import { db, estadisticas, NOMBRE_MEDIO, type Compra } from "@/lib/db";
 import { formatearRut } from "@/lib/rut";
 import { rolActual } from "@/lib/sesion";
 import Login from "../Login";
+import BotonSalir from "../staff/BotonSalir";
 import AccionesAdmin from "./AccionesAdmin";
 import GestionAlumno from "./GestionAlumno";
 import PrecioAdmin from "./PrecioAdmin";
@@ -28,8 +29,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         <h1>Panel · {config.evento.nombre}</h1>
         <div className="acciones">
-          <Link className="btn sec pequeno" href="/staff">Ir al escáner</Link>
-          <Link className="btn sec pequeno" href="/staff?tab=presencial">Venta presencial</Link>
+          <Link className="btn sec pequeno" href="/staff">Escáner / presencial</Link>
+          <BotonSalir />
         </div>
       </div>
     </>
