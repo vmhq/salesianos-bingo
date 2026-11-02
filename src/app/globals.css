@@ -207,4 +207,5 @@ footer { text-align: center; color: var(--muted); font-size: 0.9rem; margin-top:
 }
 .pestanas a.activa { color: var(--primary-text); background: var(--primary); border-color: var(--primary); }
 .dos-columnas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-@media (max-width: 860px) { .dos-columnas { grid-template-columns: 1fr; } }
+.dos-columnas > * { min-width: 0; }
+@media (max-width: 860px) { .dos-columnas { grid-template-columns: minmax(0, 1fr); } }
