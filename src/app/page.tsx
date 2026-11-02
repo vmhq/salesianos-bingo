@@ -20,7 +20,7 @@ export default async function Inicio() {
 
   return (
     <main>
-      <h1>Compra tu entrada 🎱</h1>
+      <h1>Compra tu entrada</h1>
       {(ev.fecha || ev.lugar) && (
         <p className="muted">
           {ev.fecha && <>📅 {ev.fecha}</>}
