@@ -13,7 +13,7 @@ Ver [PLAN.md](PLAN.md) para la arquitectura y las medidas contra fallos.
 
 ## Puesta en marcha
 
-1. **Supabase**: aplicar en orden las migraciones de `supabase/migrations/` (0001 a 0008).
+1. **Supabase**: aplicar en orden las migraciones de `supabase/migrations/` (0001 a 0009).
 2. **Vercel**: variables de entorno según `.env.example`.
 3. **Mercado Pago** → *Tus integraciones* → tu app → **Webhooks**:
    - URL: `https://bingosdb.vmhq.cl/api/webhooks/mercadopago` (obligatorio: es la única vía de avisos)
@@ -21,6 +21,8 @@ Ver [PLAN.md](PLAN.md) para la arquitectura y las medidas contra fallos.
    - Copia la *clave secreta* en `MP_WEBHOOK_SECRET`.
 4. **Resend**: verifica tu dominio y usa un remitente de ese dominio en `EMAIL_FROM`
    (sin dominio verificado, Resend solo envía a tu propio correo).
+5. **Anti-bots (opcional)**: crea un widget en Cloudflare → Turnstile y define `NEXT_PUBLIC_TURNSTILE_SITE_KEY`
+   y `TURNSTILE_SECRET_KEY` en Vercel (requiere volver a desplegar). Sin ellas, queda solo el límite de compras por IP.
 
 ## Desarrollo
 

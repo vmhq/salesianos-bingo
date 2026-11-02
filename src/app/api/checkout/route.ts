@@ -7,6 +7,7 @@ import { normalizarRut } from "@/lib/rut";
 import { esCursoValido } from "@/lib/cursos";
 import { precioActual } from "@/lib/precio";
 import { enmascararCorreo } from "@/lib/correo";
+import { ipCliente, permitirPeticion, verificarCaptcha } from "@/lib/proteccion";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,7 @@ const Esquema = z.object({
   telefono: z.string().trim().max(20).optional().default(""),
   cantidad: z.coerce.number().int().min(1),
   sitio: z.string().max(0).optional(), // honeypot anti-bots
+  captcha: z.string().max(2048).optional(), // token de Cloudflare Turnstile (si está activado)
 });
 
 export async function POST(req: Request) {
@@ -31,6 +33,18 @@ export async function POST(req: Request) {
     datos = Esquema.parse(await req.json());
   } catch {
     return NextResponse.json({ error: "Revisa los datos del formulario." }, { status: 400 });
+  }
+
+  // Anti-bots: límite por IP y CAPTCHA (si está configurado)
+  const ip = ipCliente(req);
+  if (!(await permitirPeticion(`checkout:${ip}`, 15, 10))) {
+    return NextResponse.json(
+      { error: "Demasiados intentos de compra seguidos. Espera unos minutos e inténtalo de nuevo." },
+      { status: 429, headers: { "Retry-After": "600" } },
+    );
+  }
+  if (!(await verificarCaptcha(datos.captcha, ip))) {
+    return NextResponse.json({ error: "No pudimos verificar que no eres un robot. Recarga la página e inténtalo de nuevo." }, { status: 400 });
   }
 
   const rut = normalizarRut(datos.rut);

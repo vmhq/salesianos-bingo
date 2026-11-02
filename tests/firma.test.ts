@@ -52,3 +52,15 @@ test("acepta firma calculada con data.id en minúsculas", () => {
   const v1 = firmar(id.toLowerCase(), "req-3", "1742505638683");
   assert.equal(validarFirmaMP({ xSignature: `ts=1742505638683,v1=${v1}`, xRequestId: "req-3", dataId: id, secret }), true);
 });
+
+test("rechaza firmas auténticas pero demasiado antiguas", () => {
+  const ts = "1704908010";
+  const v1 = firmar("123456", "req-1", ts);
+  const base = { xSignature: `ts=${ts},v1=${v1}`, xRequestId: "req-1", dataId: "123456", secret, toleranciaSeg: 86400 };
+  assert.equal(validarFirmaMP({ ...base, ahoraSeg: 1704908010 + 3600 }), true);
+  assert.equal(validarFirmaMP({ ...base, ahoraSeg: 1704908010 + 2 * 86400 }), false);
+  // ts en milisegundos
+  const tsMs = "1704908010000";
+  const v1ms = firmar("123456", "req-1", tsMs);
+  assert.equal(validarFirmaMP({ ...base, xSignature: `ts=${tsMs},v1=${v1ms}`, ahoraSeg: 1704908010 + 60 }), true);
+});

@@ -139,7 +139,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
   const { data: eventos } = await db()
     .from("eventos_pago").select("*")
-    .in("resultado", ["firma_invalida", "monto_invalido", "sin_compra", "error"])
+    .in("resultado", ["firma_invalida", "firma_vencida", "monto_invalido", "sin_compra", "error"])
     .gte("recibido_at", new Date(Date.now() - 3 * 24 * 3600_000).toISOString())
     .order("recibido_at", { ascending: false }).limit(10);
 

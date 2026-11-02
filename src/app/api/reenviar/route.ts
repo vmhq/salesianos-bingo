@@ -3,6 +3,7 @@ import { z } from "zod";
 import { db, resumenPorRut } from "@/lib/db";
 import { enviarCorreoEntrada } from "@/lib/email";
 import { normalizarRut } from "@/lib/rut";
+import { ipCliente, permitirPeticion } from "@/lib/proteccion";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +16,9 @@ export async function POST(req: Request) {
     datos = Esquema.parse(await req.json());
   } catch {
     return NextResponse.json({ error: "Revisa el RUT y el correo." }, { status: 400 });
+  }
+  if (!(await permitirPeticion(`reenviar:${ipCliente(req)}`, 5, 15))) {
+    return NextResponse.json({ error: "Demasiadas solicitudes. Espera unos minutos e inténtalo de nuevo." }, { status: 429 });
   }
   const rut = normalizarRut(datos.rut);
   if (!rut) return NextResponse.json({ error: "El RUT no es válido." }, { status: 400 });

@@ -7,6 +7,12 @@ import { obtenerOrden, procesarOrden } from "@/lib/point";
 
 export const dynamic = "force-dynamic";
 
+/**
+ * Antigüedad máxima de la firma. Es amplia a propósito: si Mercado Pago reintenta un aviso con la firma
+ * original, igual se procesa. Lo que se rechace por viejo lo recupera la conciliación (cron diario y botón en /admin).
+ */
+const TOLERANCIA_FIRMA_SEG = 24 * 3600;
+
 export async function POST(req: Request) {
   const url = new URL(req.url);
   let body: Record<string, unknown> = {};
@@ -29,14 +35,24 @@ export async function POST(req: Request) {
   }
 
   const secret = config.mpWebhookSecret();
+  if (!secret && process.env.NODE_ENV === "production") {
+    // Sin secreto no se puede verificar quién envía el aviso: se rechaza (MP reintentará cuando se configure).
+    // Mientras tanto, la conciliación automática y la página de retorno siguen confirmando los pagos.
+    console.error("MP_WEBHOOK_SECRET no está configurada: aviso rechazado");
+    await registrarEvento("webhook", dataId, "error", { mensaje: "MP_WEBHOOK_SECRET no configurada" });
+    return NextResponse.json({ error: "webhook no configurado" }, { status: 503 });
+  }
   if (secret) {
-    const valida = validarFirmaMP({
+    const firma = {
       xSignature: req.headers.get("x-signature"),
       xRequestId: req.headers.get("x-request-id"),
       dataId: url.searchParams.get("data.id") || dataId,
       secret,
-    });
+    };
+    // La firma debe ser auténtica y reciente (limita reenvíos de avisos viejos)
+    const valida = validarFirmaMP({ ...firma, toleranciaSeg: TOLERANCIA_FIRMA_SEG });
     if (!valida) {
+      const vencida = validarFirmaMP(firma); // auténtica pero demasiado antigua
       // Si el pago ya está registrado, es un aviso duplicado: se responde 200 sin alarma.
       const { data: existente } = await db()
         .from("compras").select("id").eq("estado", "pagado")
@@ -45,14 +61,14 @@ export async function POST(req: Request) {
       if (existente) return NextResponse.json({ ok: true, resultado: "ya_registrado" });
 
       // Diagnóstico (sin datos secretos) para entender el origen del aviso
-      await registrarEvento("webhook", dataId, "firma_invalida", {
+      await registrarEvento("webhook", dataId, vencida ? "firma_vencida" : "firma_invalida", {
         tiene_firma: !!req.headers.get("x-signature"),
         tiene_request_id: !!req.headers.get("x-request-id"),
         query: [...url.searchParams.keys()],
         tipo,
         user_agent: req.headers.get("user-agent")?.slice(0, 80) || null,
       });
-      return NextResponse.json({ error: "firma inválida" }, { status: 401 });
+      return NextResponse.json({ error: vencida ? "firma vencida" : "firma inválida" }, { status: 401 });
     }
   }
 
