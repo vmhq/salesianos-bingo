@@ -54,7 +54,7 @@ export default function Captcha() {
         strategy="afterInteractive"
         onReady={dibujar}
       />
-      <div ref={ref} style={{ marginTop: 16 }} />
+      <div ref={ref} style={{ marginTop: 16, display: "flex", justifyContent: "center" }} />
     </>
   );
 }
