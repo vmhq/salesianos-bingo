@@ -1,6 +1,6 @@
 /*
  * Línea de diseño: limpia y sobria (tarjetas blancas, bordes finos, botones píldora negros,
- * títulos con serif). Modo claro/oscuro automático según el sistema.
+ * títulos con serif). Modo claro/oscuro según el sistema o elegido por el usuario (SelectorTema).
  */
 :root {
   color-scheme: light dark;
@@ -26,8 +26,9 @@
   --serif: "Fraunces", Georgia, "Times New Roman", serif;
   --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
 }
+/* Tema oscuro: automático según el sistema salvo que el usuario elija "claro"; o forzado con "oscuro". */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-tema="claro"]) {
     --bg: #0b0b0c;
     --card: #151517;
     --text: #f4f4f5;
@@ -47,6 +48,27 @@
     --shadow: none;
   }
 }
+:root[data-tema="oscuro"] {
+  --bg: #0b0b0c;
+  --card: #151517;
+  --text: #f4f4f5;
+  --muted: #a1a1aa;
+  --line: #27272b;
+  --soft: #1f1f23;
+  --primary: #fafafa;
+  --primary-text: #0a0a0a;
+  --accent: #3fd0bb;
+  --ok: #3fd0bb;
+  --ok-bg: #0f2a26;
+  --warn: #f5b14c;
+  --warn-bg: #2b2111;
+  --bad: #ff6b6b;
+  --bad-bg: #2e1515;
+  --focus: rgba(250, 250, 250, 0.22);
+  --shadow: none;
+}
+:root[data-tema="claro"] { color-scheme: light; }
+:root[data-tema="oscuro"] { color-scheme: dark; }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
@@ -74,6 +96,10 @@ body {
 }
 .marca { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text); min-width: 0; }
 .marca img { height: 40px; width: auto; display: block; }
+/* Borde blanco fino que sigue la silueta del logo (PNG transparente) para que se distinga en fondo oscuro */
+.logo-borde {
+  filter: drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff);
+}
 .marca span {
   font-family: var(--serif); font-weight: 700; font-size: 1.25rem; letter-spacing: -0.01em;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -93,6 +119,22 @@ body {
 }
 .pie img { height: 44px; width: auto; }
 .pie strong { color: var(--text); font-weight: 600; display: block; }
+.pie .direccion { display: block; margin-top: 2px; }
+
+/* ---------- Selector de tema (sistema / claro / oscuro) ---------- */
+.tema {
+  display: flex; gap: 2px; padding: 3px; flex-shrink: 0;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--soft);
+}
+.tema button {
+  width: 32px; height: 32px; border-radius: 50%; border: 0; padding: 0;
+  display: grid; place-items: center; cursor: pointer;
+  background: transparent; color: var(--muted);
+}
+.tema button:hover { color: var(--text); }
+.tema button[aria-pressed="true"] { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15); }
+.tema button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.tema svg { width: 17px; height: 17px; }
 
 /* ---------- Contenido ---------- */
 main { width: 100%; max-width: 580px; margin: 0 auto; padding: 28px 16px 48px; }
@@ -146,7 +188,8 @@ input[type="checkbox"] { width: auto; accent-color: var(--primary); }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .btn.sec { background: var(--soft); color: var(--text); }
 .btn.ok { background: var(--ok); color: #ffffff; }
-@media (prefers-color-scheme: dark) { .btn.ok { color: #06201c; } }
+@media (prefers-color-scheme: dark) { :root:not([data-tema="claro"]) .btn.ok { color: #06201c; } }
+:root[data-tema="oscuro"] .btn.ok { color: #06201c; }
 .btn.pequeno { width: auto; padding: 9px 16px; margin-top: 0; font-size: 0.92rem; }
 
 .error, .aviso, .exito { padding: 12px 14px; border-radius: var(--radius-sm); margin-top: 12px; font-size: 0.95rem; }

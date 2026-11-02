@@ -45,5 +45,3 @@ Rutas: `/` compra · `/reenviar` · `/compra/[id]` retorno de MP · `/entrada/[t
 - Online: 1 entrada = 1 cartón = 2 personas. Presencial (efectivo/POS): solo ingreso, 1 persona, precio `precio_presencial`, RUT opcional. `compras.tipo_entrada` = `carton` | `ingreso`. Se llevan dos contadores: cartones entregados (`entregas`) y personas ingresadas (`ingresos`).
 - **Correos autorizados por RUT**: el correo de la primera compra pagada queda autorizado; un pago con otro correo deja el **QR retenido** (`qr_retenido`) hasta que el admin lo libere. `/reenviar` solo envía a correos autorizados.
 - Idempotencia en todas partes: `mp_payment_id` único, id de venta presencial generado en el cliente, clave de idempotencia en Resend (`entrada-<id>`).
-
-`SECURITY_AUDIT.md` documenta hallazgos de seguridad y su estado de mitigación; revisarlo antes de tocar autenticación, QR o correos.
