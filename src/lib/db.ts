@@ -4,10 +4,22 @@ import { config } from "./config";
 
 let cliente: SupabaseClient | null = null;
 
+/**
+ * Next.js memoriza los GET idénticos durante el render de una página: en /compra/[id], la compra
+ * releída tras registrar el pago volvía "pendiente" (respuesta vieja) y el correo no se enviaba.
+ * Una señal nueva en cada llamada desactiva esa memoria; además corta consultas colgadas a los 20 s.
+ */
+function fetchSinMemoria(entrada: RequestInfo | URL, opciones?: RequestInit): Promise<Response> {
+  const limite = AbortSignal.timeout(20_000);
+  const signal = opciones?.signal ? AbortSignal.any([opciones.signal, limite]) : limite;
+  return fetch(entrada, { ...opciones, cache: "no-store", signal });
+}
+
 export function db(): SupabaseClient {
   if (!cliente) {
     cliente = createClient(config.supabaseUrl(), config.supabaseSecret(), {
       auth: { persistSession: false, autoRefreshToken: false },
+      global: { fetch: fetchSinMemoria },
     });
   }
   return cliente;
