@@ -192,6 +192,17 @@ input[type="checkbox"] { width: auto; accent-color: var(--primary); }
 :root[data-tema="oscuro"] .btn.ok { color: #06201c; }
 .btn.pequeno { width: auto; padding: 9px 16px; margin-top: 0; font-size: 0.92rem; }
 
+/* Botón de pago con el logo de Mercado Pago. El SVG oficial trae un margen de protección
+   (~13 % arriba/abajo y ~12 % a los lados) que se compensa con márgenes negativos. */
+.logo-mp { display: block; height: 51px; width: auto; margin: -14px -16px; }
+.logo-mp-color { display: none; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema="claro"]) .logo-mp-pluma { display: none; }
+  :root:not([data-tema="claro"]) .logo-mp-color { display: block; }
+}
+:root[data-tema="oscuro"] .logo-mp-pluma { display: none; }
+:root[data-tema="oscuro"] .logo-mp-color { display: block; }
+
 .error, .aviso, .exito { padding: 12px 14px; border-radius: var(--radius-sm); margin-top: 12px; font-size: 0.95rem; }
 .error { background: var(--bad-bg); color: var(--bad); }
 .aviso { background: var(--warn-bg); color: var(--warn); }

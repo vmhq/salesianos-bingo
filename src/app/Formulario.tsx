@@ -111,7 +111,16 @@ export default function Formulario({ precio, maxPorCompra }: { precio: number; m
 
       {error && <div className="error">{error}</div>}
       <button className="btn" type="submit" disabled={enviando}>
-        {enviando ? "Redirigiendo a Mercado Pago…" : "Pagar con Mercado Pago"}
+        {enviando ? (
+          "Redirigiendo a Mercado Pago…"
+        ) : (
+          <>
+            Pagar con
+            {/* Logos oficiales sin editar (incluyen su margen de protección); se muestra uno según el tema */}
+            <img className="logo-mp logo-mp-pluma" src="/mercado-pago/mp-pluma-horizontal.svg" alt="Mercado Pago" width={126} height={51} />
+            <img className="logo-mp logo-mp-color" src="/mercado-pago/mp-color-horizontal.svg" alt="Mercado Pago" width={126} height={51} />
+          </>
+        )}
       </button>
       <p className="muted" style={{ fontSize: "0.85rem", marginTop: 12, marginBottom: 0 }}>
         Tienes {30} minutos para completar el pago. Usamos tus datos solo para gestionar tu entrada.
