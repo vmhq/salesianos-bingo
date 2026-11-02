@@ -170,8 +170,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   <td>{c.comprador_nombre}<br /><span className="muted">{c.comprador_email}</span></td>
                   <td>{c.cantidad}</td>
                   <td>${c.monto.toLocaleString("es-CL")}</td>
-                  <td><span className={`chip medio-${c.medio_pago}`}>{NOMBRE_MEDIO[c.medio_pago]}</span><br /><span className="muted">{c.tipo_entrada === "ingreso" ? "solo ingreso" : "con cartón"}</span></td>
-                  <td><span className={`chip ${c.estado}`}>{c.estado}</span>{c.qr_retenido && c.estado === "pagado" && c.alumnos && <><br /><Link className="chip pendiente" href={`/admin?rut=${encodeURIComponent(c.alumnos.rut)}#alumno`}>🔒 QR retenido</Link></>}{c.mp_payment_id && <><br /><span className="muted">MP {c.mp_payment_id}</span></>}</td>
+                  <td><div className="pila"><span className={`chip medio-${c.medio_pago}`}>{NOMBRE_MEDIO[c.medio_pago]}</span><span className="muted">{c.tipo_entrada === "ingreso" ? "solo ingreso" : "con cartón"}</span></div></td>
+                  <td><div className="pila"><span className={`chip ${c.estado}`}>{c.estado}</span>{c.qr_retenido && c.estado === "pagado" && c.alumnos && <Link className="chip pendiente" href={`/admin?rut=${encodeURIComponent(c.alumnos.rut)}#alumno`}>🔒 QR retenido</Link>}{c.mp_payment_id && <span className="muted">MP {c.mp_payment_id}</span>}</div></td>
                   <td>{c.estado !== "pagado" || !c.comprador_email ? "—" : c.email_enviado_at ? "✅" : <span title={c.email_error || ""}>❌</span>}</td>
                 </tr>
               ))}
