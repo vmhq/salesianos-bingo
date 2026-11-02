@@ -23,8 +23,9 @@ Ver [PLAN.md](PLAN.md) para la arquitectura y las medidas contra fallos.
    (si Cloudflare falla o llega a su tope diario, el correo sale por Resend). En Vercel se usa solo Resend.
    - Resend: verifica tu dominio y usa un remitente de ese dominio en `EMAIL_FROM`
      (sin dominio verificado, Resend solo envía a tu propio correo).
-5. **Anti-bots (opcional)**: CAPTCHA en compra, reenvío de QR y login de admin/staff. Crea un widget en Cloudflare → Turnstile y define `NEXT_PUBLIC_TURNSTILE_SITE_KEY`
-   y `TURNSTILE_SECRET_KEY` (requiere volver a desplegar). Sin ellas, queda solo el límite de compras por IP.
+5. **Anti-bots**: CAPTCHA Cloudflare Turnstile en compra, reenvío de QR y login de admin/staff (activo en producción con el
+   widget "vmhq.cl (Spin)"). Clave pública `NEXT_PUBLIC_TURNSTILE_SITE_KEY` en `.env.production`; secreta `TURNSTILE_SECRET_KEY`
+   en el worker. Sin alguna de las dos queda solo el límite de compras por IP.
 
 ### Cloudflare Workers
 
@@ -42,8 +43,8 @@ El plan incluye 3.000 correos al mes de Email Service.
    npx wrangler secret put SUPABASE_SECRET_KEY
    ```
    Carga así todas las variables de `.env.example` que tengan valor (también las no secretas, o agrégalas a `vars`).
-   Lo que se fija al compilar debe estar además en `.env.local` (o en el entorno) al ejecutar `npm run deploy`:
-   `NEXT_PUBLIC_TURNSTILE_SITE_KEY` y `EVENTO_NOMBRE` (título de las páginas estáticas, como `/reenviar`).
+   Lo que se fija al compilar (`NEXT_PUBLIC_TURNSTILE_SITE_KEY` y `EVENTO_NOMBRE`, título de las páginas estáticas)
+   está en `.env.production`, versionado porque solo tiene valores públicos.
 4. Desplegar: `npx wrangler login` y luego `npm run deploy`. Probar antes en local con `npm run preview` (usa `.dev.vars`).
 5. Asignar el dominio: panel → Workers → salesianos-bingo → Settings → Domains & Routes.
    **Ojo con el firewall de la zona**: al pasar por Cloudflare se aplican sus reglas (WAF). Un bloqueo por país
