@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { MONTO_MINIMO_POINT } from "@/lib/limites-point";
 
 type Tipo = "online" | "presencial";
 
@@ -47,6 +48,11 @@ function CampoPrecio({ tipo, inicial }: { tipo: Tipo; inicial: number }) {
         <button className="btn pequeno" disabled={!cambio || guardando}>{guardando ? "Guardando…" : "Guardar"}</button>
       </div>
       {msg && <div className={msg.clase}>{msg.texto}</div>}
+      {tipo === "presencial" && actual < MONTO_MINIMO_POINT && (
+        <p className="muted" style={{ margin: "6px 0 0", fontSize: "0.85rem" }}>
+          ⚠️ El POS Point no cobra menos de ${MONTO_MINIMO_POINT.toLocaleString("es-CL")}: con este precio, 1 entrada sola solo se puede pagar en efectivo.
+        </p>
+      )}
     </form>
   );
 }

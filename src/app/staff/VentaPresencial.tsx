@@ -6,6 +6,7 @@ import { formatearRut, normalizarRut } from "@/lib/rut";
 import TerminalPoint from "./TerminalPoint";
 import SelectorCurso from "../SelectorCurso";
 import { esCursoValido } from "@/lib/cursos";
+import { errorMontoPoint } from "@/lib/limites-point";
 
 /**
  * Venta presencial: SOLO INGRESO (sin cartón), 1 persona por entrada.
@@ -51,6 +52,7 @@ export default function VentaPresencial({ precio }: { precio: number }) {
   useEffect(() => () => { if (sondeo.current) clearInterval(sondeo.current); }, []);
 
   const total = cantidad * precio;
+  const errorPoint = medio === "point" ? errorMontoPoint(total) : null;
 
   async function buscarRut() {
     setInfoRut("");
@@ -87,6 +89,7 @@ export default function VentaPresencial({ precio }: { precio: number }) {
     setError("");
     if (conAlumno && rut && !normalizarRut(rut)) { setError("El RUT del alumno no es válido (o desmarca “Asociar a un alumno”)."); return; }
     if (medio === "point" && !terminal) { setError("Elige el POS Point de esta caja."); return; }
+    if (errorPoint) { setError(errorPoint); return; }
 
     if (medio === "point") {
       setEnviando(true);
@@ -326,8 +329,9 @@ export default function VentaPresencial({ precio }: { precio: number }) {
         <strong>${total.toLocaleString("es-CL")}</strong>
       </div>
 
+      {errorPoint && !error && <div className="error">{errorPoint}</div>}
       {error && <div className="error">{error}</div>}
-      <button className="btn ok" type="submit" disabled={enviando}>
+      <button className="btn ok" type="submit" disabled={enviando || !!errorPoint}>
         {enviando
           ? "Enviando…"
           : medio === "point" ? "💳 Cobrar en POS" : medio === "pos" ? "Registrar pago POS (manual)" : "Registrar pago en efectivo"}

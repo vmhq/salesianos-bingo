@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db, type Compra } from "@/lib/db";
 import { crearOrdenPoint, ErrorMP } from "@/lib/point";
+import { errorMontoPoint } from "@/lib/limites-point";
 import { precioActual } from "@/lib/precio";
 import { normalizarRut } from "@/lib/rut";
 import { esCursoValido } from "@/lib/cursos";
@@ -40,6 +41,10 @@ export async function POST(req: Request) {
   }
 
   const precio = await precioActual("presencial");
+  // MP crea la orden igual y el POS la recibe, pero el pago falla en el terminal: se corta antes.
+  const errorMonto = errorMontoPoint(precio * d.cantidad);
+  if (errorMonto) return NextResponse.json({ error: errorMonto }, { status: 400 });
+
   const { data, error } = await db().rpc("crear_compra_pos", {
     p_compra_id: d.id, p_rut: rut, p_alumno_nombre: d.alumnoNombre, p_curso: d.curso,
     p_cantidad: d.cantidad, p_precio: precio, p_comprador_nombre: d.compradorNombre,
