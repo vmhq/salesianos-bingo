@@ -185,8 +185,10 @@ th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--lin
 .chip.medio-efectivo { background: var(--ok-bg); color: var(--ok); }
 .chip.medio-pos { background: var(--warn-bg); color: var(--warn); }
 .chip.medio-mercadopago { background: var(--soft); }
-/* Chip con texto debajo (tabla de compras): todo centrado entre sí. */
-.pila { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+/* Chip con texto debajo (tabla de compras): todo alineado a la izquierda, y el texto
+   secundario con la misma sangría que el texto del chip (su padding horizontal). */
+.pila { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.pila > .muted { padding-left: 10px; }
 .acciones { display: flex; gap: 8px; flex-wrap: wrap; }
 
 /* Resultado del escáner y de la caja */
