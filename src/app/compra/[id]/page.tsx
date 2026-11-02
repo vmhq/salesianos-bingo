@@ -68,7 +68,6 @@ export default async function CompraPage({
               ? `También te lo enviamos a ${compra.comprador_email} 📩`
               : `Estamos enviando el QR a ${compra.comprador_email}. Si no llega, revisa spam o usa "Reenviar mi QR".`}
           </p>
-          <Link className="btn sec" href={`/entrada/${alumno.qr_token}`}>Guardar enlace de mi entrada</Link>
         </div>
       ) : compra.estado === "pendiente" ? (
         <div className="card">
