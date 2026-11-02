@@ -1,5 +1,6 @@
 import "server-only";
 import { armarRemitente } from "./remitente";
+import { enCloudflareWorkers } from "./plataforma";
 
 function req(nombre: string): string {
   const v = process.env[nombre];
@@ -17,8 +18,10 @@ export const config = {
     const url =
       process.env.BASE_URL ||
       (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "") ||
-      "http://localhost:3000";
-    return url.replace(/\/$/, "");
+      "";
+    // En Cloudflare no hay URL automática: sin BASE_URL los QR apuntarían a localhost
+    if (!url && enCloudflareWorkers()) throw new Error("Falta la variable de entorno BASE_URL");
+    return (url || "http://localhost:3000").replace(/\/$/, "");
   },
   evento: {
     nombre: process.env.EVENTO_NOMBRE || "Bingo Salesianos",
@@ -33,7 +36,10 @@ export const config = {
   supabaseSecret: () => req("SUPABASE_SECRET_KEY"),
   mpAccessToken: () => req("MP_ACCESS_TOKEN"),
   mpWebhookSecret: () => process.env.MP_WEBHOOK_SECRET || "",
-  resendKey: () => req("RESEND_API_KEY"),
+  /** Respaldo de Cloudflare Email (o el único proveedor fuera de Cloudflare) */
+  resendKey: () => process.env.RESEND_API_KEY || "",
+  /** "resend" = no usar Cloudflare Email aunque exista el binding (p. ej. si su beta falla) */
+  emailProveedor: () => (process.env.EMAIL_PROVEEDOR || "").trim().toLowerCase(),
   /** Remitente: EMAIL_FROM_NOMBRE (opcional) + dirección de EMAIL_FROM ("Nombre <correo>" o solo el correo) */
   emailFrom: () => armarRemitente(process.env.EMAIL_FROM_NOMBRE, process.env.EMAIL_FROM),
   emailReplyTo: () => process.env.EMAIL_REPLY_TO || "",

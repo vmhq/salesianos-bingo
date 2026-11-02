@@ -1,7 +1,7 @@
 import "server-only";
 import { correosAutorizados, db, registrarEvento, resumenPorId, type Compra } from "./db";
 import { buscarPagosPorReferencia, obtenerPago, type PagoMP } from "./mercadopago";
-import { enviarCorreoEntrada } from "./email";
+import { EnvioEnCurso, enviarCorreoEntrada } from "./email";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -30,6 +30,7 @@ export async function enviarCorreoCompra(compraId: string): Promise<boolean> {
     await db().from("compras").update({ email_enviado_at: new Date().toISOString(), email_error: null }).eq("id", compra.id);
     return true;
   } catch (e) {
+    if (e instanceof EnvioEnCurso) return false; // otro proceso lo está enviando: no es un error
     const msg = e instanceof Error ? e.message : String(e);
     console.error("Error enviando correo", compraId, msg);
     await db().from("compras").update({ email_error: msg.slice(0, 500) }).eq("id", compraId);

@@ -1,0 +1,21 @@
+// Despliegue en Cloudflare Workers con OpenNext (npm run deploy). Requiere el plan Workers Paid:
+// el gratis da 10 ms de CPU por petición y las páginas de Next usan más.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "salesianos-bingo",
+  // Worker propio: reutiliza el de OpenNext y agrega el cron (ver worker-cloudflare.ts)
+  "main": "worker-cloudflare.ts",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "salesianos-bingo" }],
+  // Cloudflare Email Service (correo principal; Resend queda de respaldo)
+  "send_email": [{ "name": "EMAIL" }],
+  // Conciliación diaria (reemplaza al cron de vercel.json). Hora UTC.
+  "triggers": { "crons": ["0 9 * * *"] },
+  "observability": { "enabled": true },
+  // Variables no secretas. Los secretos se cargan con `npx wrangler secret put NOMBRE` o en el panel.
+  "vars": {
+    "BASE_URL": "https://bingosdb.vmhq.cl"
+  }
+}

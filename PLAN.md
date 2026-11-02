@@ -10,16 +10,16 @@
 ## Arquitectura
 | Pieza | Uso |
 |---|---|
-| Next.js 16 en **Vercel** | Formulario, API, webhook, escáner, panel admin |
+| Next.js 16 en **Cloudflare Workers** (OpenNext; también corre en Vercel) | Formulario, API, webhook, escáner, panel admin |
 | **Supabase** (Postgres) | Datos. RLS activo sin políticas: solo el servidor accede |
 | **Mercado Pago Checkout Pro** | Cobro. `external_reference = id de la compra` |
-| **Resend** | Correo con el QR |
+| **Cloudflare Email Service** + **Resend** de respaldo | Correo con el QR |
 
 ## Flujo
 1. `/` → formulario (RUT alumno validado con dígito verificador, nombre, curso, comprador, correo, cantidad).
 2. `POST /api/checkout` → función SQL `crear_compra` (bloqueo atómico de cupo; reserva 30 min) → preferencia MP (expira en 30 min) → redirige a MP.
 3. MP notifica a `POST /api/webhooks/mercadopago` → se valida la firma `x-signature` → **se consulta el pago a la API de MP** (nunca se confía en el aviso) → se valida monto y moneda → `registrar_pago_aprobado` (idempotente).
-4. Si el pago es nuevo → correo con QR (con clave de idempotencia en Resend).
+4. Si el pago es nuevo → correo con QR (clave de idempotencia reservada en la BD: `reservar_correo`).
 5. `/compra/[id]` → página de retorno; si aún está pendiente, busca el pago en MP (respaldo si el webhook falló).
 6. Día del bingo: `/staff` → escáner (cámara) o búsqueda por RUT → `registrar_entrega` (atómica, nunca entrega más de lo pagado).
 
@@ -27,7 +27,8 @@
 - **Webhook perdido** → conciliación en la página de retorno, cron diario y botón “Conciliar ahora” en `/admin`.
 - **Webhook repetido** → `mp_payment_id` único + función idempotente.
 - **Mismo link pagado dos veces** → se registra como compra extra (no se pierde dinero ni entradas).
-- **Correo fallido** → se guarda el error y se reintenta en la conciliación; `/reenviar` permite pedirlo de nuevo (RUT + correo).
+- **Correo fallido** → si Cloudflare Email falla (o topa su límite diario) sale por Resend; si ambos fallan se guarda el error y se reintenta en la conciliación; `/reenviar` permite pedirlo de nuevo (RUT + correo).
+- **Correo repetido** → cada envío se reserva por clave en `correos_enviados` antes de mandarlo.
 - **Doble escaneo / dos celulares** → bloqueo por alumno en la base de datos.
 - **Sin internet en la puerta** → exportar CSV desde `/admin` antes del evento.
 - **Precio** → se guarda en cada compra; el webhook valida el monto contra esa compra, así que cambiar el precio no afecta pagos en curso.
