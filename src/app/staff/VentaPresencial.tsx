@@ -91,7 +91,7 @@ export default function VentaPresencial({ precio }: { precio: number }) {
     if (medio === "point") {
       setEnviando(true);
       try {
-        const r = await fetch("/api/admin/pos/cobrar", {
+        const r = await fetch("/api/staff/pos/cobrar", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ ...datosBase(), terminalId: terminal }),
         });
@@ -113,7 +113,7 @@ export default function VentaPresencial({ precio }: { precio: number }) {
     if (!confirm(texto)) return;
     setEnviando(true);
     try {
-      const r = await fetch("/api/admin/venta-presencial", {
+      const r = await fetch("/api/staff/venta-presencial", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...datosBase(), medio, referencia }),
       });
@@ -133,7 +133,7 @@ export default function VentaPresencial({ precio }: { precio: number }) {
     const t0 = Date.now();
     sondeo.current = setInterval(async () => {
       try {
-        const r = await fetch(`/api/admin/pos/estado?compra=${compraId}`);
+        const r = await fetch(`/api/staff/pos/estado?compra=${compraId}`);
         const d = await r.json();
         if (d.estado === "pagado") {
           clearInterval(sondeo.current!);
@@ -156,7 +156,7 @@ export default function VentaPresencial({ precio }: { precio: number }) {
   async function cancelarCobro() {
     if (!cobro) return;
     try {
-      const r = await fetch("/api/admin/pos/cancelar", {
+      const r = await fetch("/api/staff/pos/cancelar", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ compra: cobro.compraId }),
       });
       const d = await r.json();
@@ -204,7 +204,7 @@ export default function VentaPresencial({ precio }: { precio: number }) {
           {res.correo === "retenido" && (
             <div className="aviso">
               🔒 QR no enviado: ese correo no está autorizado para este RUT. Si la persona es de la familia,
-              autorízalo en <strong>Resumen → Alumnos, correos y QR</strong>.
+              autorízalo en <strong>Panel admin → Alumnos, correos y QR</strong>.
             </div>
           )}
         </div>

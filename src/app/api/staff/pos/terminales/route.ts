@@ -5,7 +5,7 @@ import { exigirRol } from "@/lib/sesion";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  if (!(await exigirRol("admin"))) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  if (!(await exigirRol("staff"))) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   try {
     return NextResponse.json({ terminales: await listarTerminales() });
   } catch (e) {
@@ -14,7 +14,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  if (!(await exigirRol("admin"))) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  if (!(await exigirRol("staff"))) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   const { id, modo } = (await req.json().catch(() => ({}))) as { id?: string; modo?: string };
   if (!id || (modo !== "PDV" && modo !== "STANDALONE")) return NextResponse.json({ error: "Datos inválidos" }, { status: 400 });
   try {

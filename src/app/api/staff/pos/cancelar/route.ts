@@ -6,7 +6,7 @@ import { exigirRol } from "@/lib/sesion";
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
-  if (!(await exigirRol("admin"))) return NextResponse.json({ error: "Sesión expirada" }, { status: 401 });
+  if (!(await exigirRol("staff"))) return NextResponse.json({ error: "Sesión expirada" }, { status: 401 });
   const { compra: id } = (await req.json().catch(() => ({}))) as { compra?: string };
   const { data: compra } = await db().from("compras").select("*").eq("id", id || "").maybeSingle<Compra>();
   if (!compra?.mp_order_id) return NextResponse.json({ error: "Cobro no encontrado" }, { status: 404 });

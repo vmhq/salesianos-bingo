@@ -17,7 +17,7 @@ export default function TerminalPoint({ valor, onCambio }: { valor: string; onCa
   async function cargar() {
     setCargando(true); setError("");
     try {
-      const r = await fetch("/api/admin/pos/terminales");
+      const r = await fetch("/api/staff/pos/terminales");
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "Error");
       setTerminales(d.terminales);
@@ -44,7 +44,7 @@ export default function TerminalPoint({ valor, onCambio }: { valor: string; onCa
     if (!confirm(aviso)) return;
     setCargando(true); setError("");
     try {
-      const r = await fetch("/api/admin/pos/terminales", {
+      const r = await fetch("/api/staff/pos/terminales", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, modo }),
       });
       const d = await r.json();
