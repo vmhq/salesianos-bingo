@@ -1,16 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import Script from "next/script";
 import { formatearRut, normalizarRut } from "@/lib/rut";
 import SelectorCurso from "./SelectorCurso";
-
-/** CAPTCHA de Cloudflare Turnstile: solo aparece si se configuró NEXT_PUBLIC_TURNSTILE_SITE_KEY. */
-const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "";
-
-declare global {
-  interface Window { turnstile?: { reset: (widget?: string) => void } }
-}
+import Captcha, { reiniciarCaptcha } from "./Captcha";
 
 export default function Formulario({ precio, maxPorCompra }: { precio: number; maxPorCompra: number }) {
   const max = maxPorCompra;
@@ -65,7 +58,7 @@ export default function Formulario({ precio, maxPorCompra }: { precio: number; m
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error inesperado");
       setEnviando(false);
-      window.turnstile?.reset(); // el token del CAPTCHA es de un solo uso
+      reiniciarCaptcha(); // el token del CAPTCHA es de un solo uso
     }
   }
 
@@ -114,12 +107,7 @@ export default function Formulario({ precio, maxPorCompra }: { precio: number; m
         <strong>${(cantidad * precio).toLocaleString("es-CL")}</strong>
       </div>
 
-      {TURNSTILE_SITE_KEY && (
-        <>
-          <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js" strategy="afterInteractive" />
-          <div className="cf-turnstile" data-sitekey={TURNSTILE_SITE_KEY} data-language="es" style={{ marginTop: 16 }} />
-        </>
-      )}
+      <Captcha />
 
       {error && <div className="error">{error}</div>}
       <button className="btn" type="submit" disabled={enviando}>

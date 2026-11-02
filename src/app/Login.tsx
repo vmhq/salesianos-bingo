@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Captcha, { reiniciarCaptcha } from "./Captcha";
 
 export default function Login({ titulo }: { titulo: string }) {
   const [error, setError] = useState("");
@@ -13,12 +14,13 @@ export default function Login({ titulo }: { titulo: string }) {
     const res = await fetch("/api/staff/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password: f.get("password") }),
+      body: JSON.stringify({ password: f.get("password"), captcha: f.get("cf-turnstile-response") || undefined }),
     });
     if (res.ok) window.location.reload();
     else {
-      setError((await res.json()).error || "Error");
+      setError((await res.json().catch(() => ({}))).error || "Error");
       setEnviando(false);
+      reiniciarCaptcha(); // el token del CAPTCHA es de un solo uso
     }
   }
 
@@ -28,6 +30,7 @@ export default function Login({ titulo }: { titulo: string }) {
       <form className="card" onSubmit={enviar}>
         <label htmlFor="password">Contraseña</label>
         <input id="password" name="password" type="password" required autoComplete="current-password" />
+        <Captcha />
         {error && <div className="error">{error}</div>}
         <button className="btn" disabled={enviando}>{enviando ? "Entrando…" : "Entrar"}</button>
       </form>
