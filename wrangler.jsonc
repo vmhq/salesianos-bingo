@@ -20,6 +20,8 @@
   "keep_vars": true,
   // Variables no secretas. Los secretos se cargan con `npx wrangler secret put NOMBRE` o en el panel.
   "vars": {
-    "BASE_URL": "https://bingosdb.vmhq.cl"
+    "BASE_URL": "https://bingosdb.vmhq.cl",
+    // Zona en la que se escriben y muestran las fechas de la venta online
+    "ZONA_HORARIA": "America/Santiago"
   }
 }

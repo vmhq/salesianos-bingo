@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { config } from "@/lib/config";
+import { formatearFecha, mensajeVenta, PERIODO_VACIO, estadoVenta } from "@/lib/periodo-venta";
 import { precioActual } from "@/lib/precio";
+import { ventaActual } from "@/lib/venta";
 import Formulario from "./Formulario";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +18,12 @@ export default async function Inicio() {
     console.error("precio", e);
   }
   const ev = config.evento;
-  const abierto = config.ventasAbiertas;
+  // Si no se pueden leer las fechas se muestra el formulario: /api/checkout igual las vuelve a revisar
+  const venta = await ventaActual().catch((e) => {
+    console.error("ventaActual", e);
+    return { estado: estadoVenta(config.ventasAbiertas, PERIODO_VACIO), periodo: PERIODO_VACIO };
+  });
+  const cerrada = mensajeVenta(venta.estado, venta.periodo, config.zonaHoraria);
 
   return (
     <main>
@@ -40,12 +47,15 @@ export default async function Inicio() {
         </p>
       </div>
 
-      {abierto ? (
-        <Formulario precio={precio} maxPorCompra={config.maxPorCompra} />
+      {!cerrada ? (
+        <>
+          {venta.periodo.termino && (
+            <p className="muted">Venta online disponible hasta el {formatearFecha(venta.periodo.termino, config.zonaHoraria)}.</p>
+          )}
+          <Formulario precio={precio} maxPorCompra={config.maxPorCompra} />
+        </>
       ) : (
-        <div className="card aviso">
-          La venta de entradas está cerrada.
-        </div>
+        <div className="card aviso">{cerrada}</div>
       )}
 
       <footer>
