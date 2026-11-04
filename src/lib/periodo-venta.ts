@@ -86,6 +86,13 @@ export function formatearFecha(iso: string, zona: string): string {
   return new Intl.DateTimeFormat("es-CL", { timeZone: zona, dateStyle: "long", timeStyle: "short", hourCycle: "h23" }).format(new Date(iso));
 }
 
+/** "01-02-2028, 22:21": versión corta para que el aviso de la portada quepa en una línea, también en celular. */
+export function formatearFechaCorta(iso: string, zona: string): string {
+  const p = partesEnZona(Date.parse(iso), zona);
+  const dos = (n: number) => String(n).padStart(2, "0");
+  return `${dos(p.dia)}-${dos(p.mes)}-${p.anio}, ${dos(p.hora)}:${dos(p.minuto)}`;
+}
+
 /** Mensaje para quien quiere comprar cuando la venta no está abierta (null si está abierta). */
 export function mensajeVenta(estado: EstadoVenta, p: PeriodoVenta, zona: string): string | null {
   if (estado === "antes" && p.inicio) return `La venta de entradas abre el ${formatearFecha(p.inicio, zona)}.`;

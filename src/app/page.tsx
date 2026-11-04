@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { config } from "@/lib/config";
-import { formatearFecha, mensajeVenta, PERIODO_VACIO, estadoVenta } from "@/lib/periodo-venta";
+import { formatearFechaCorta, mensajeVenta, PERIODO_VACIO, estadoVenta } from "@/lib/periodo-venta";
 import { precioActual } from "@/lib/precio";
 import { ventaActual } from "@/lib/venta";
 import Formulario from "./Formulario";
@@ -46,8 +46,8 @@ export default async function Inicio() {
           es el mismo QR para todas las entradas del alumno y lo muestras en la entrada para retirar tus cartones.
         </p>
         {!cerrada && venta.periodo.termino && (
-          <p style={{ margin: "12px 0 0" }}>
-            <strong>Venta online disponible hasta el {formatearFecha(venta.periodo.termino, config.zonaHoraria)}.</strong>
+          <p style={{ margin: "12px 0 0", whiteSpace: "nowrap", fontSize: "clamp(0.72rem, 3.6vw, 1rem)" }}>
+            <strong>Venta online hasta el {formatearFechaCorta(venta.periodo.termino, config.zonaHoraria)}</strong>
           </p>
         )}
       </div>

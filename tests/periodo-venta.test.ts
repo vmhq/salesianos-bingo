@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  errorPeriodo, estadoVenta, leerPeriodo, localAUtc, mensajeVenta, PERIODO_VACIO, resolverZona, utcALocal, ZONA_POR_DEFECTO,
+  errorPeriodo, estadoVenta, formatearFechaCorta, leerPeriodo, localAUtc, mensajeVenta, PERIODO_VACIO, resolverZona, utcALocal, ZONA_POR_DEFECTO,
 } from "../src/lib/periodo-venta.ts";
 
 const Z = "America/Santiago";
@@ -80,4 +80,9 @@ test("los mensajes muestran la hora de la zona", () => {
   assert.match(mensajeVenta("antes", periodo, Z)!, /abre el 10 de noviembre de 2026.*09:00/);
   assert.match(mensajeVenta("despues", periodo, Z)!, /terminó el 20 de noviembre de 2026.*09:00/);
   assert.equal(mensajeVenta("cerrada", periodo, Z), "La venta de entradas está cerrada.");
+});
+
+test("la fecha corta usa la hora de la zona", () => {
+  assert.equal(formatearFechaCorta("2028-02-02T01:21:00.000Z", Z), "01-02-2028, 22:21");
+  assert.equal(formatearFechaCorta("2026-11-10T12:05:00.000Z", Z), "10-11-2026, 09:05");
 });
