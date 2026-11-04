@@ -45,15 +45,15 @@ export default async function Inicio() {
           Cada entrada incluye <strong>1 cartón para 2 personas</strong>. Al pagar recibirás un <strong>código QR por correo</strong>:
           es el mismo QR para todas las entradas del alumno y lo muestras en la entrada para retirar tus cartones.
         </p>
+        {!cerrada && venta.periodo.termino && (
+          <p style={{ margin: "12px 0 0" }}>
+            <strong>Venta online disponible hasta el {formatearFecha(venta.periodo.termino, config.zonaHoraria)}.</strong>
+          </p>
+        )}
       </div>
 
       {!cerrada ? (
-        <>
-          {venta.periodo.termino && (
-            <p className="muted">Venta online disponible hasta el {formatearFecha(venta.periodo.termino, config.zonaHoraria)}.</p>
-          )}
-          <Formulario precio={precio} maxPorCompra={config.maxPorCompra} />
-        </>
+        <Formulario precio={precio} maxPorCompra={config.maxPorCompra} />
       ) : (
         <div className="card aviso">{cerrada}</div>
       )}
