@@ -1,4 +1,5 @@
 import "server-only";
+import { randomBytes } from "node:crypto";
 import { correosAutorizados, db, registrarEvento, resumenPorId, type Compra } from "./db";
 import { buscarPagosPorReferencia, obtenerPago, type PagoMP } from "./mercadopago";
 import { EnvioEnCurso, enviarCorreoEntrada } from "./email";
@@ -41,6 +42,27 @@ export async function enviarCorreoCompra(compraId: string): Promise<boolean> {
 }
 
 /**
+ * Registra un reembolso y deja sin efecto el QR entregado (idempotente, ver registrar_reembolso).
+ * Como el QR es uno por alumno, si al RUT le quedan entradas se envía el nuevo a sus correos autorizados.
+ */
+export async function aplicarReembolso(paymentId: string, mpStatus: string): Promise<string> {
+  const { data, error } = await db().rpc("registrar_reembolso", {
+    p_payment_id: paymentId, p_mp_status: mpStatus, p_nuevo_token: randomBytes(16).toString("hex"),
+  });
+  if (error) throw error;
+  const fila = (data as { resultado: string; alumno_afectado: string | null; qr_cambiado: boolean }[])[0];
+  if (fila.qr_cambiado && fila.alumno_afectado) {
+    try {
+      const alumno = await resumenPorId(fila.alumno_afectado);
+      if (alumno && alumno.pagadas + alumno.presenciales > 0) await enviarQrAutorizados(alumno.id, "qr-reembolso");
+    } catch (e) {
+      console.error("aplicarReembolso: envío del QR nuevo", fila.alumno_afectado, e);
+    }
+  }
+  return fila.resultado;
+}
+
+/**
  * Procesa un pago YA obtenido desde la API de Mercado Pago (fuente de verdad).
  * Idempotente: se puede llamar muchas veces con el mismo pago.
  */
@@ -75,10 +97,8 @@ export async function procesarPago(pago: PagoMP, origen: string): Promise<string
   }
 
   if (pago.status === "refunded" || pago.status === "charged_back") {
-    await db().from("compras")
-      .update({ estado: "reembolsado", mp_status: pago.status, updated_at: new Date().toISOString() })
-      .eq("mp_payment_id", paymentId);
-    await registrarEvento(origen, paymentId, "reembolsado", { compra: compra.id });
+    const resultado = await aplicarReembolso(paymentId, pago.status);
+    await registrarEvento(origen, paymentId, resultado === "reembolsado" ? "reembolsado" : `reembolso_${resultado}`, { compra: compra.id });
     return "reembolsado";
   }
 

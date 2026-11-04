@@ -1,7 +1,7 @@
 import "server-only";
 import { config } from "./config";
 import { db, registrarEvento, type Compra } from "./db";
-import { enviarCorreoCompra } from "./pagos";
+import { aplicarReembolso, enviarCorreoCompra } from "./pagos";
 
 /**
  * Integración con Mercado Pago Point (Smart 2) usando la API Orders.
@@ -129,10 +129,8 @@ export async function procesarOrden(orden: OrdenMP, origen: string): Promise<Est
   if (compra.estado === "pagado") {
     // Reembolso hecho después (desde el POS o el panel de MP): la compra deja de contar
     if (st === "refunded" && compra.mp_order_id === orden.id) {
-      await db().from("compras")
-        .update({ estado: "reembolsado", mp_status: st, updated_at: new Date().toISOString() })
-        .eq("id", compra.id);
-      await registrarEvento(origen, `ord:${orden.id}`, "reembolsado", { compra: compra.id, medio: "pos" });
+      const resultado = await aplicarReembolso(`ord:${orden.id}`, st);
+      await registrarEvento(origen, `ord:${orden.id}`, resultado === "reembolsado" ? "reembolsado" : `reembolso_${resultado}`, { compra: compra.id, medio: "pos" });
       return "cancelado";
     }
     return "pagado";

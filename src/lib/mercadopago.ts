@@ -84,6 +84,15 @@ export async function obtenerPago(paymentId: string): Promise<PagoMP> {
   return mp<PagoMP>(`/v1/payments/${encodeURIComponent(paymentId)}`);
 }
 
+/** Reembolso total del pago (sin "amount"). La clave evita repetirlo si se envía dos veces. */
+export async function reembolsarPago(paymentId: string, idempotencia: string): Promise<{ id: number; status: string }> {
+  return mp(`/v1/payments/${encodeURIComponent(paymentId)}/refunds`, {
+    method: "POST",
+    body: "{}",
+    headers: { "X-Idempotency-Key": idempotencia },
+  });
+}
+
 export async function buscarPagosPorReferencia(compraId: string): Promise<PagoMP[]> {
   const r = await mp<{ results: PagoMP[] }>(
     `/v1/payments/search?external_reference=${encodeURIComponent(compraId)}&sort=date_created&criteria=desc&limit=20`,
