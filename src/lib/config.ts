@@ -1,6 +1,7 @@
 import "server-only";
 import { armarRemitente } from "./remitente";
 import { enCloudflareWorkers } from "./plataforma";
+import { resolverZona } from "./periodo-venta";
 
 function req(nombre: string): string {
   const v = process.env[nombre];
@@ -31,7 +32,12 @@ export const config = {
   precio: num("PRECIO_ENTRADA", 1000),
   maxPorCompra: num("MAX_POR_COMPRA", 10),
   reservaMin: num("RESERVA_MINUTOS", 30),
+  /** Cierre manual de la venta online; las fechas se configuran en /admin (ver venta.ts) */
   ventasAbiertas: process.env.VENTAS_ABIERTAS !== "false",
+  /** Zona en la que se escriben y muestran las fechas de la venta online */
+  get zonaHoraria(): string {
+    return resolverZona(process.env.ZONA_HORARIA);
+  },
   supabaseUrl: () => req("SUPABASE_URL"),
   supabaseSecret: () => req("SUPABASE_SECRET_KEY"),
   mpAccessToken: () => req("MP_ACCESS_TOKEN"),

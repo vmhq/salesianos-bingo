@@ -68,5 +68,5 @@ npm test
 - [ ] En `/admin`: **Conciliar con Mercado Pago** y revisar que “Correos sin enviar” esté en 0.
 - [ ] (Cloudflare) Revisar en Email Service → Email Sending que los envíos no estén rebotando ni topando el límite diario.
 - [ ] Descargar la **lista CSV** de respaldo (por si falla internet).
-- [ ] Poner `VENTAS_ABIERTAS=false` cuando cierre la venta.
+- [ ] Revisar en `/admin` las fechas de la venta online (o usar `VENTAS_ABIERTAS=false` para cerrarla a mano).
 - [ ] Cada puesto: abrir `/staff`, escribir el nombre del puesto y activar la cámara.

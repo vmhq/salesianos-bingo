@@ -6,6 +6,8 @@ import { crearPreferencia } from "@/lib/mercadopago";
 import { normalizarRut } from "@/lib/rut";
 import { esCursoValido } from "@/lib/cursos";
 import { precioActual } from "@/lib/precio";
+import { mensajeVenta } from "@/lib/periodo-venta";
+import { ventaActual } from "@/lib/venta";
 import { enmascararCorreo } from "@/lib/correo";
 import { ipCliente, permitirPeticion, verificarCaptcha } from "@/lib/proteccion";
 
@@ -24,8 +26,14 @@ const Esquema = z.object({
 });
 
 export async function POST(req: Request) {
-  if (!config.ventasAbiertas) {
-    return NextResponse.json({ error: "La venta de entradas está cerrada." }, { status: 403 });
+  try {
+    const { estado, periodo } = await ventaActual();
+    const cerrada = mensajeVenta(estado, periodo, config.zonaHoraria);
+    if (cerrada) return NextResponse.json({ error: cerrada }, { status: 403 });
+  } catch (e) {
+    // Sin poder leer las fechas no se vende: podría estar fuera del periodo
+    console.error("ventaActual", e);
+    return NextResponse.json({ error: "No pudimos crear la compra. Intenta nuevamente." }, { status: 500 });
   }
 
   let datos: z.infer<typeof Esquema>;

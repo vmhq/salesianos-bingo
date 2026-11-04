@@ -8,7 +8,10 @@ import Login from "../Login";
 import BotonSalir from "../staff/BotonSalir";
 import AccionesAdmin from "./AccionesAdmin";
 import GestionAlumno from "./GestionAlumno";
+import PeriodoVentaAdmin from "./PeriodoVentaAdmin";
 import PrecioAdmin from "./PrecioAdmin";
+import { formatearFecha, utcALocal, type EstadoVenta } from "@/lib/periodo-venta";
+import { ventaActual } from "@/lib/venta";
 import { precios } from "@/lib/precio";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +25,14 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   if (rol !== "admin") return <Login titulo="Panel de administración" />;
 
   const { q = "", rut: rutFicha = "" } = await searchParams;
-  const [s, precio] = await Promise.all([estadisticas(config.reservaMin), precios()]);
+  const [s, precio, venta] = await Promise.all([estadisticas(config.reservaMin), precios(), ventaActual()]);
+  const zona = config.zonaHoraria;
+  const textoVenta: Record<EstadoVenta, string> = {
+    abierta: "abierta",
+    cerrada: "cerrada con VENTAS_ABIERTAS=false, sin importar las fechas",
+    antes: `todavía no abre (inicio: ${venta.periodo.inicio ? formatearFecha(venta.periodo.inicio, zona) : ""})`,
+    despues: `terminada (término: ${venta.periodo.termino ? formatearFecha(venta.periodo.termino, zona) : ""})`,
+  };
   const personasPermitidas = s.vendidas * 2 + s.presenciales;
   const encabezado = (
     <>
@@ -84,12 +94,19 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <strong>{s.presenciales.toLocaleString("es-CL")}</strong>
         </div>
         <span className="muted">
-          {personasPermitidas.toLocaleString("es-CL")} personas en total · {s.reservadas} online en proceso de pago · sin tope · ventas online{" "}
-          {config.ventasAbiertas ? "abiertas" : "cerradas"}
+          {personasPermitidas.toLocaleString("es-CL")} personas en total · {s.reservadas} online en proceso de pago · sin tope · venta online {venta.estado === "abierta" ? "abierta" : "cerrada"}
         </span>
       </div>
 
       <PrecioAdmin online={precio.online} presencial={precio.presencial} />
+
+      <PeriodoVentaAdmin
+        key={`${venta.periodo.inicio}|${venta.periodo.termino}`}
+        inicio={venta.periodo.inicio ? utcALocal(venta.periodo.inicio, zona) : ""}
+        termino={venta.periodo.termino ? utcALocal(venta.periodo.termino, zona) : ""}
+        zona={zona}
+        resumen={`Estado actual: ${textoVenta[venta.estado]}.`}
+      />
 
       <div className="stats">
         <div className="stat"><div className="v">${s.recaudado.toLocaleString("es-CL")}</div><div className="l">Recaudado (bruto)</div></div>

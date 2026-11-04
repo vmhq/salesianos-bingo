@@ -23,7 +23,7 @@ Node 22 (`engines`). No hay linter configurado.
 ## Pruebas
 
 - Corren con el runner nativo de Node y `--experimental-strip-types`, **sin bundler**: los tests importan con extensión explícita (`../src/lib/rut.ts`) y no resuelven el alias `@/`.
-- Por eso solo se prueban módulos puros de `src/lib/` (`rut`, `firma`, `cursos`, `correo`, `remitente`, `plataforma`, `proveedores-correo`, `reembolso`), que no importan `server-only`, ni Supabase ni `config`. Si se quiere probar lógica nueva, extraerla a un módulo puro así; no agregar `import "server-only"` ni dependencias de BD a esos archivos.
+- Por eso solo se prueban módulos puros de `src/lib/` (`rut`, `firma`, `cursos`, `correo`, `remitente`, `plataforma`, `proveedores-correo`, `reembolso`, `periodo-venta`), que no importan `server-only`, ni Supabase ni `config`. Si se quiere probar lógica nueva, extraerla a un módulo puro así; no agregar `import "server-only"` ni dependencias de BD a esos archivos.
 
 ## Arquitectura
 
@@ -39,6 +39,7 @@ Node 22 (`engines`). No hay linter configurado.
 - `proteccion.ts` — IP del cliente, rate limit en BD (falla abierto) y CAPTCHA Turnstile (activo solo si están ambas variables).
 - `plataforma.ts` (puro) — detecta Cloudflare Workers y elige la cabecera de IP confiable (`cf-connecting-ip` en Cloudflare; `x-real-ip`/`x-forwarded-for` en Vercel). No confiar en otras: el cliente puede inventarlas.
 - `email.ts` — arma el correo del QR y lo envía **una vez por clave** (`reservar_correo` en la BD reemplaza la Idempotency-Key, que Cloudflare no tiene; si la BD falla, envía igual). Proveedor: binding `EMAIL` de Cloudflare y, si falla o no existe, Resend. `proveedores-correo.ts` (puro) traduce el mensaje a cada API.
+- `venta.ts` + `periodo-venta.ts` (puro) — periodo de venta online editable desde `/admin` (`configuracion.venta_periodo`, en UTC). `/api/checkout` lo valida; `VENTAS_ABIERTAS=false` manda sobre las fechas. Se escribe y muestra en `ZONA_HORARIA` (por defecto America/Santiago). No afecta la venta presencial.
 - `precio.ts` — precio editable desde `/admin` (tabla `configuracion`); `PRECIO_ENTRADA` es solo respaldo. El monto se guarda en cada compra.
 
 Rutas: `/` compra · `/reenviar` · `/compra/[id]` retorno de MP · `/entrada/[token]` · `/staff` escáner y venta presencial · `/admin` directiva. Las APIs están en `src/app/api/` agrupadas por rol (`staff/`, `admin/`, `webhooks/`, `cron/`); cada handler verifica su rol con `exigirRol`. El cron llama a `/api/cron/conciliar` protegido con `CRON_SECRET`: en Cloudflare es un Cron Trigger (`wrangler.jsonc`) que dispara `worker-cloudflare.ts` (envuelve el worker de OpenNext); en Vercel, `vercel.json`. `maxDuration` no aplica en Cloudflare. `next.config.ts` define cabeceras de seguridad y `noindex` en rutas privadas.
