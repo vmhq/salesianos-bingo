@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { resumenPorId } from "@/lib/db";
+import { correosAutorizados, resumenPorId } from "@/lib/db";
+import { correoVigente } from "@/lib/correo";
 import { formatearRut } from "@/lib/rut";
 import { conciliarCompra, obtenerCompra, procesarPaymentId } from "@/lib/pagos";
 import Refrescar from "../../Refrescar";
@@ -33,16 +34,18 @@ export default async function CompraPage({
   }
 
   const alumno = await resumenPorId(compra.alumno_id);
+  // La página siempre muestra el QR vigente: solo se entrega mientras el correo de la compra siga autorizado
+  const sinAcceso = !!alumno && !correoVigente(compra.comprador_email, await correosAutorizados(alumno.id));
   const fallo = sp.status === "rejected" || sp.status === "failure" || sp.collection_status === "rejected";
 
   return (
     <main>
       <h1>Tu compra</h1>
-      {compra.estado === "pagado" && compra.qr_retenido ? (
+      {compra.estado === "pagado" && (compra.qr_retenido || sinAcceso) ? (
         <div className="card">
           <div className="aviso">
-            ✅ Recibimos tu pago, pero <strong>este RUT ya tiene entradas compradas con otro correo</strong>.
-            Por seguridad, el QR solo se entrega a los correos registrados en la primera compra.
+            ✅ Recibimos tu pago, pero <strong>este correo no está autorizado para recibir el QR de este RUT</strong>.
+            Por seguridad, el QR solo se entrega a los correos registrados.
           </div>
           <p>
             La organización revisará tu compra y, si corresponde, te enviaremos el QR a{" "}

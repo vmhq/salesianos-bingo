@@ -2,6 +2,7 @@ import "server-only";
 import { correosAutorizados, db, registrarEvento, resumenPorId, type Compra } from "./db";
 import { buscarPagosPorReferencia, obtenerPago, type PagoMP } from "./mercadopago";
 import { EnvioEnCurso, enviarCorreoEntrada } from "./email";
+import { correoVigente } from "./correo";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -19,6 +20,7 @@ export async function enviarCorreoCompra(compraId: string): Promise<boolean> {
     if (!compra || compra.estado !== "pagado" || !compra.comprador_email || compra.qr_retenido) return false;
     const alumno = await resumenPorId(compra.alumno_id);
     if (!alumno) return false;
+    if (!correoVigente(compra.comprador_email, await correosAutorizados(alumno.id))) return false;
     await enviarCorreoEntrada({
       para: compra.comprador_email,
       compradorNombre: compra.comprador_nombre,

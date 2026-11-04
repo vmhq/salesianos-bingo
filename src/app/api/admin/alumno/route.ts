@@ -84,7 +84,12 @@ export async function POST(req: Request) {
     case "quitar_correo": {
       const { error } = await db().from("correos_autorizados").delete().eq("alumno_id", alumno.id).eq("email", d.email);
       if (error) throw error;
-      mensaje = "Correo quitado. Ojo: si esa persona ya tenía el QR, regenéralo para que el anterior deje de servir.";
+      // Sin esto, el enlace de su compra seguiría mostrando el QR vigente (también después de regenerarlo)
+      const { error: errRetener } = await db().from("compras")
+        .update({ qr_retenido: true, updated_at: new Date().toISOString() })
+        .eq("alumno_id", alumno.id).eq("comprador_email", d.email).eq("estado", "pagado");
+      if (errRetener) throw errRetener;
+      mensaje = "Correo quitado y sus compras retenidas. Ojo: si esa persona ya tenía el QR, regenéralo para que el anterior deje de servir.";
       break;
     }
     case "regenerar_qr": {
