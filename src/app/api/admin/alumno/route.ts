@@ -126,9 +126,10 @@ export async function POST(req: Request) {
         console.error("reembolsar: consulta posterior", compra.id, e);
       }
       const reembolsada = (await obtenerCompra(compra.id))?.estado === "reembolsado";
+      const qrCambiado = (await resumenPorRut(rut))?.qr_token !== alumno.qr_token;
       mensaje = reembolsada
-        ? `Compra reembolsada: $${compra.monto.toLocaleString("es-CL")} devueltos por Mercado Pago.`
-        : "Reembolso solicitado a Mercado Pago. La compra cambiará de estado cuando lo confirme.";
+        ? `Compra reembolsada: $${compra.monto.toLocaleString("es-CL")} devueltos por Mercado Pago.${qrCambiado ? " El QR anterior dejó de funcionar; si quedan entradas, se envió el nuevo a los correos autorizados." : ""}`
+        : "Reembolso solicitado a Mercado Pago. Cuando lo confirme, la compra cambiará de estado y el QR anterior dejará de funcionar.";
       break;
     }
     case "editar_alumno": {

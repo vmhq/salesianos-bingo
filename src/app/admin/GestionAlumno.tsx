@@ -74,7 +74,7 @@ export default function GestionAlumno({ rutInicial = "" }: { rutInicial?: string
   function reembolsar(c: Ficha["compras"][number]) {
     accion(
       { accion: "reembolsar", compraId: c.id },
-      `¿Reembolsar $${c.monto.toLocaleString("es-CL")} a ${c.comprador_email || c.comprador_nombre}? Se devolverá el total por Mercado Pago y no se puede deshacer.`,
+      `¿Reembolsar $${c.monto.toLocaleString("es-CL")} a ${c.comprador_email || c.comprador_nombre}? Se devolverá el total por Mercado Pago y no se puede deshacer. El QR entregado dejará de funcionar; si al RUT le quedan entradas, se enviará uno nuevo a sus correos autorizados.`,
     );
   }
 
