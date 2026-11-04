@@ -1,8 +1,10 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { correosAutorizados, db, resumenPorRut, type Compra } from "@/lib/db";
-import { enviarCorreoCompra, enviarQrAutorizados } from "@/lib/pagos";
+import { correosAutorizados, db, registrarEvento, resumenPorRut, type Compra } from "@/lib/db";
+import { reembolsarPago } from "@/lib/mercadopago";
+import { enviarCorreoCompra, enviarQrAutorizados, obtenerCompra, procesarPaymentId } from "@/lib/pagos";
+import { avisoEntradasUsadas, motivoNoReembolsable } from "@/lib/reembolso";
 import { normalizarRut } from "@/lib/rut";
 import { esCursoValido } from "@/lib/cursos";
 import { exigirRol } from "@/lib/sesion";
@@ -16,7 +18,7 @@ async function ficha(rut: string) {
   const [correos, { data: compras, error }] = await Promise.all([
     correosAutorizados(alumno.id),
     db().from("compras")
-      .select("id, created_at, comprador_nombre, comprador_email, cantidad, monto, estado, medio_pago, tipo_entrada, qr_retenido, email_enviado_at")
+      .select("id, created_at, comprador_nombre, comprador_email, cantidad, monto, estado, medio_pago, tipo_entrada, qr_retenido, email_enviado_at, mp_payment_id")
       .eq("alumno_id", alumno.id).order("created_at", { ascending: false }).limit(100),
   ]);
   if (error) throw error;
@@ -29,7 +31,7 @@ async function ficha(rut: string) {
     correos,
     compras: (compras || []) as Pick<Compra,
       "id" | "created_at" | "comprador_nombre" | "comprador_email" | "cantidad" | "monto" | "estado" |
-      "medio_pago" | "tipo_entrada" | "qr_retenido" | "email_enviado_at">[],
+      "medio_pago" | "tipo_entrada" | "qr_retenido" | "email_enviado_at" | "mp_payment_id">[],
   };
 }
 
@@ -47,6 +49,7 @@ const Accion = z.discriminatedUnion("accion", [
   z.object({ accion: z.literal("agregar_correo"), rut: z.string(), email: Correo }),
   z.object({ accion: z.literal("quitar_correo"), rut: z.string(), email: Correo }),
   z.object({ accion: z.literal("regenerar_qr"), rut: z.string(), enviar: z.boolean() }),
+  z.object({ accion: z.literal("reembolsar"), rut: z.string(), compraId: z.uuid(), aunqueUsadas: z.boolean().optional() }),
   z.object({
     accion: z.literal("editar_alumno"), rut: z.string(),
     nombre: z.string().trim().min(3).max(100),
@@ -99,6 +102,35 @@ export async function POST(req: Request) {
       mensaje = `QR nuevo generado: el anterior ya no sirve.${d.enviar ? ` Enviado a ${enviados} correo(s) autorizado(s).` : ""}`;
       break;
     }
+    case "reembolsar": {
+      const compra = await obtenerCompra(d.compraId);
+      if (!compra || compra.alumno_id !== alumno.id) return NextResponse.json({ error: "Compra no encontrada" }, { status: 404 });
+      const motivo = motivoNoReembolsable(compra);
+      if (motivo) return NextResponse.json({ error: motivo }, { status: 400 });
+      const aviso = avisoEntradasUsadas(alumno, compra);
+      if (aviso && !d.aunqueUsadas) return NextResponse.json({ error: aviso, requiereConfirmacion: true }, { status: 409 });
+
+      const pagoId = compra.mp_payment_id!;
+      try {
+        await reembolsarPago(pagoId, `reembolso-${compra.id}`);
+      } catch (e) {
+        const detalle = e instanceof Error ? e.message.slice(0, 300) : String(e);
+        console.error("reembolsar", compra.id, detalle);
+        await registrarEvento("admin", pagoId, "reembolso_error", { compra: compra.id, error: detalle });
+        return NextResponse.json({ error: `Mercado Pago no hizo el reembolso: ${detalle}` }, { status: 502 });
+      }
+      // Se vuelve a consultar el pago: Mercado Pago sigue siendo la fuente de verdad del estado
+      try {
+        await procesarPaymentId(pagoId, "admin_reembolso");
+      } catch (e) {
+        console.error("reembolsar: consulta posterior", compra.id, e);
+      }
+      const reembolsada = (await obtenerCompra(compra.id))?.estado === "reembolsado";
+      mensaje = reembolsada
+        ? `Compra reembolsada: $${compra.monto.toLocaleString("es-CL")} devueltos por Mercado Pago.`
+        : "Reembolso solicitado a Mercado Pago. La compra cambiará de estado cuando lo confirme.";
+      break;
+    }
     case "editar_alumno": {
       const { error } = await db().from("alumnos").update({ nombre: d.nombre, curso: d.curso }).eq("id", alumno.id);
       if (error) throw error;
@@ -108,7 +140,7 @@ export async function POST(req: Request) {
   }
   await db().from("eventos_pago").insert({
     origen: "admin", payment_id: null, resultado: `admin_${d.accion}`,
-    detalle: { alumno: alumno.id, ...("email" in d ? { email: d.email } : {}) },
+    detalle: { alumno: alumno.id, ...("email" in d ? { email: d.email } : {}), ...("compraId" in d ? { compra: d.compraId } : {}) },
   });
   return NextResponse.json({ ok: true, mensaje, ...(await ficha(rut)) });
 }

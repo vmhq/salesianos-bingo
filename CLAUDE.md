@@ -23,7 +23,7 @@ Node 22 (`engines`). No hay linter configurado.
 ## Pruebas
 
 - Corren con el runner nativo de Node y `--experimental-strip-types`, **sin bundler**: los tests importan con extensión explícita (`../src/lib/rut.ts`) y no resuelven el alias `@/`.
-- Por eso solo se prueban módulos puros de `src/lib/` (`rut`, `firma`, `cursos`, `correo`, `remitente`, `plataforma`, `proveedores-correo`), que no importan `server-only`, ni Supabase ni `config`. Si se quiere probar lógica nueva, extraerla a un módulo puro así; no agregar `import "server-only"` ni dependencias de BD a esos archivos.
+- Por eso solo se prueban módulos puros de `src/lib/` (`rut`, `firma`, `cursos`, `correo`, `remitente`, `plataforma`, `proveedores-correo`, `reembolso`), que no importan `server-only`, ni Supabase ni `config`. Si se quiere probar lógica nueva, extraerla a un módulo puro así; no agregar `import "server-only"` ni dependencias de BD a esos archivos.
 
 ## Arquitectura
 
@@ -48,4 +48,5 @@ Rutas: `/` compra · `/reenviar` · `/compra/[id]` retorno de MP · `/entrada/[t
 - Compras asociadas al **RUT del alumno** (validado con dígito verificador). **Un solo QR por alumno** (`qr_token`) cubre todas sus entradas pagadas.
 - Online: 1 entrada = 1 cartón = 2 personas. Presencial (efectivo/POS): solo ingreso, 1 persona, precio `precio_presencial`, RUT opcional. `compras.tipo_entrada` = `carton` | `ingreso`. Se llevan dos contadores: cartones entregados (`entregas`) y personas ingresadas (`ingresos`).
 - **Correos autorizados por RUT**: el correo de la primera compra pagada queda autorizado; un pago con otro correo deja el **QR retenido** (`qr_retenido`) hasta que el admin lo libere. Quitar un correo retiene sus compras, y `/compra/[id]` solo muestra el QR si el correo sigue autorizado. `/reenviar` solo envía a correos autorizados.
+- **Reembolsos**: `/admin` reembolsa el total de compras online pagadas por la API de Mercado Pago (`reembolso.ts` es puro). POS y efectivo se manejan fuera de la app.
 - Idempotencia en todas partes: `mp_payment_id` único, id de venta presencial generado en el cliente, clave de correo (`entrada-<id>`) reservada en `correos_enviados` y enviada también como Idempotency-Key a Resend.
