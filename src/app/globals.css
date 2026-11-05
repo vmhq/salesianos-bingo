@@ -168,8 +168,16 @@ input, select {
 input::placeholder { color: var(--muted); opacity: 0.8; }
 input:focus, select:focus { outline: none; border-color: var(--text); box-shadow: 0 0 0 4px var(--focus); }
 input[type="checkbox"] { width: auto; accent-color: var(--primary); }
-.fila { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-@media (max-width: 480px) { .fila { grid-template-columns: 1fr; } }
+/* En iPhone, el selector de fecha trae un ancho mínimo propio y centra el texto: se saldría de la tarjeta.
+   Sin apariencia nativa respeta el ancho; min-height evita que se encoja cuando la fecha está vacía. */
+input[type="datetime-local"] {
+  -webkit-appearance: none; appearance: none;
+  display: block; min-width: 0; max-width: 100%; min-height: 48px; text-align: left;
+}
+input[type="datetime-local"]::-webkit-date-and-time-value { text-align: left; }
+.fila { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.fila > * { min-width: 0; }
+@media (max-width: 480px) { .fila { grid-template-columns: minmax(0, 1fr); } }
 
 /* Botones píldora */
 .btn {
