@@ -60,7 +60,7 @@ function CampoPrecio({ tipo, inicial }: { tipo: Tipo; inicial: number }) {
 export default function PrecioAdmin({ online, presencial }: { online: number; presencial: number }) {
   return (
     <div className="card">
-      <h2>💲 Precios</h2>
+      <h2>💵 Precios</h2>
       <div className="fila">
         <CampoPrecio tipo="online" inicial={online} />
         <CampoPrecio tipo="presencial" inicial={presencial} />
