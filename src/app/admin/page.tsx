@@ -28,7 +28,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const [s, precio, venta] = await Promise.all([estadisticas(config.reservaMin), precios(), ventaActual()]);
   const zona = config.zonaHoraria;
   const textoVenta: Record<EstadoVenta, string> = {
-    abierta: "abierta",
+    abierta: venta.periodo.inicio || venta.periodo.termino ? "abierta" : "abierta, sin periodo definido",
     cerrada: "cerrada con VENTAS_ABIERTAS=false, sin importar las fechas",
     antes: `todavía no abre (inicio: ${venta.periodo.inicio ? formatearFecha(venta.periodo.inicio, zona) : ""})`,
     despues: `terminada (término: ${venta.periodo.termino ? formatearFecha(venta.periodo.termino, zona) : ""})`,

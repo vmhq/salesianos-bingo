@@ -64,9 +64,8 @@ export default function PeriodoVentaAdmin({ inicio, termino, zona, resumen }: {
       {msg && <div className={msg.clase}>{msg.texto}</div>}
       <div className="acciones" style={{ marginTop: 4 }}>
         <button className="btn pequeno" disabled={!cambio || guardando}>{guardando ? "Guardando…" : "Guardar periodo"}</button>
-        {(inicio || termino) && (
-          <button type="button" className="btn sec pequeno" disabled={guardando} onClick={quitarPeriodo}>Dejar sin periodo</button>
-        )}
+        {/* Siempre visible: sin fechas guardadas queda desactivado, porque ya no hay periodo que quitar */}
+        <button type="button" className="btn sec pequeno" disabled={guardando || (!inicio && !termino)} onClick={quitarPeriodo}>Dejar sin periodo</button>
       </div>
     </form>
   );
