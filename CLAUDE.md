@@ -18,7 +18,7 @@ npm test                     # todas las pruebas (node:test, sin framework)
 node --test --experimental-strip-types tests/rut.test.ts   # una sola prueba
 ```
 
-Node 22 (`engines`). No hay linter configurado.
+Node 26 (`.node-version` y `engines`), npm 11.20.0 (`packageManager`). No hay linter configurado.
 
 ## Pruebas
 
