@@ -13,12 +13,11 @@ export default function PeriodoVentaAdmin({ inicio, termino, zona, resumen }: {
   const [guardando, setGuardando] = useState(false);
   const cambio = valores.inicio !== inicio || valores.termino !== termino;
 
-  async function guardar(e: React.FormEvent) {
-    e.preventDefault();
+  async function enviar(nuevos: { inicio: string; termino: string }) {
     setGuardando(true); setMsg(null);
     try {
       const r = await fetch("/api/admin/venta", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(valores),
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(nuevos),
       });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "Error");
@@ -29,6 +28,17 @@ export default function PeriodoVentaAdmin({ inicio, termino, zona, resumen }: {
     } finally {
       setGuardando(false);
     }
+  }
+
+  function guardar(e: React.FormEvent) {
+    e.preventDefault();
+    enviar(valores);
+  }
+
+  function quitarPeriodo() {
+    if (!confirm("Se borrarán las fechas de inicio y término. La venta online quedará abierta sin límite de fechas, salvo que esté cerrada con VENTAS_ABIERTAS=false. ¿Continuar?")) return;
+    setValores({ inicio: "", termino: "" });
+    enviar({ inicio: "", termino: "" });
   }
 
   return (
@@ -52,7 +62,12 @@ export default function PeriodoVentaAdmin({ inicio, termino, zona, resumen }: {
         y una compra ya iniciada se puede pagar mientras dure su reserva.
       </p>
       {msg && <div className={msg.clase}>{msg.texto}</div>}
-      <button className="btn pequeno" disabled={!cambio || guardando}>{guardando ? "Guardando…" : "Guardar periodo"}</button>
+      <div className="acciones" style={{ marginTop: 4 }}>
+        <button className="btn pequeno" disabled={!cambio || guardando}>{guardando ? "Guardando…" : "Guardar periodo"}</button>
+        {(inicio || termino) && (
+          <button type="button" className="btn sec pequeno" disabled={guardando} onClick={quitarPeriodo}>Dejar sin periodo</button>
+        )}
+      </div>
     </form>
   );
 }
