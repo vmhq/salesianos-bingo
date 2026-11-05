@@ -52,7 +52,7 @@ export default function PeriodoVentaAdmin({ inicio, termino, zona, resumen }: {
         y una compra ya iniciada se puede pagar mientras dure su reserva.
       </p>
       {msg && <div className={msg.clase}>{msg.texto}</div>}
-      <button className="btn pequeno" style={{ marginTop: 4 }} disabled={!cambio || guardando}>{guardando ? "Guardando…" : "Guardar periodo"}</button>
+      <button className="btn pequeno" disabled={!cambio || guardando}>{guardando ? "Guardando…" : "Guardar periodo"}</button>
     </form>
   );
 }
