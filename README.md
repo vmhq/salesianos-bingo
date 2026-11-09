@@ -70,3 +70,7 @@ npm test
 - [ ] Descargar la **lista CSV** de respaldo (por si falla internet).
 - [ ] Revisar en `/admin` las fechas de la venta online (o usar `VENTAS_ABIERTAS=false` para cerrarla a mano).
 - [ ] Cada puesto: abrir `/staff`, escribir el nombre del puesto y activar la cámara.
+
+## Licencia
+
+[MIT](LICENSE) © 2026 Vicente Méndez.
