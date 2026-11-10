@@ -1,8 +1,9 @@
 import "server-only";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { config } from "./config";
 import { db } from "./db";
 import { firmarSesion, verificarSesion } from "./firma";
+import { origenConfiable } from "./origen";
 
 export type Rol = "staff" | "admin";
 const COOKIE = "bingo_sesion";
@@ -25,6 +26,9 @@ export async function versionSesion(forzar = false): Promise<number> {
 }
 
 export async function rolActual(): Promise<Rol | null> {
+  // Una petición enviada desde otro sitio (incluidos otros subdominios) no usa la sesión: ver origen.ts
+  const h = await headers();
+  if (!origenConfiable(h.get("origin"), h.get("host"), config.baseUrl)) return null;
   const c = await cookies();
   const s = verificarSesion(c.get(COOKIE)?.value, config.sessionSecret());
   if (!s || (s.rol !== "staff" && s.rol !== "admin")) return null;
