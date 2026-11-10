@@ -23,7 +23,7 @@ Node 26 (`.node-version` y `engines`), npm 11.20.0 (`packageManager`). No hay li
 ## Pruebas
 
 - Corren con el runner nativo de Node y `--experimental-strip-types`, **sin bundler**: los tests importan con extensión explícita (`../src/lib/rut.ts`) y no resuelven el alias `@/`.
-- Por eso solo se prueban módulos puros de `src/lib/` (`rut`, `firma`, `cursos`, `correo`, `remitente`, `plataforma`, `proveedores-correo`, `reembolso`, `periodo-venta`), que no importan `server-only`, ni Supabase ni `config`. Si se quiere probar lógica nueva, extraerla a un módulo puro así; no agregar `import "server-only"` ni dependencias de BD a esos archivos.
+- Por eso solo se prueban módulos puros de `src/lib/` (`rut`, `firma`, `cursos`, `correo`, `remitente`, `plataforma`, `proveedores-correo`, `reembolso`, `periodo-venta`, `origen`, `csv`), que no importan `server-only`, ni Supabase ni `config`. Si se quiere probar lógica nueva, extraerla a un módulo puro así; no agregar `import "server-only"` ni dependencias de BD a esos archivos.
 
 ## Arquitectura
 
@@ -35,7 +35,7 @@ Node 26 (`.node-version` y `engines`), npm 11.20.0 (`packageManager`). No hay li
 - `pagos.ts` — `procesarPago`: el pago **siempre se consulta a la API de MP** (nunca se confía en el aviso), se valida monto/moneda contra la compra y se llama a `registrar_pago_aprobado`; luego envía el correo. Usado por webhook, página de retorno `/compra/[id]`, cron diario y "Conciliar" en `/admin`.
 - `mercadopago.ts` (Checkout Pro) y `point.ts` (API Orders para el POS Point; `external_reference` = id de la compra).
 - `firma.ts` — validación HMAC de `x-signature` de MP y cookies de sesión firmadas `rol.version.exp.hmac`.
-- `sesion.ts` — roles `staff` y `admin` (admin puede todo lo de staff). La `sesion_version` en la tabla `configuracion` permite invalidar todas las sesiones.
+- `sesion.ts` — roles `staff` y `admin` (admin puede todo lo de staff). La `sesion_version` en la tabla `configuracion` permite invalidar todas las sesiones. `rolActual` ignora la sesión si la cabecera `Origin` no es de este sitio (`origen.ts`, puro): la cookie `SameSite=Lax` no protege de CSRF desde otros subdominios.
 - `proteccion.ts` — IP del cliente, rate limit en BD (falla abierto) y CAPTCHA Turnstile (activo solo si están ambas variables).
 - `plataforma.ts` (puro) — detecta Cloudflare Workers y elige la cabecera de IP confiable (`cf-connecting-ip` en Cloudflare; `x-real-ip`/`x-forwarded-for` en Vercel). No confiar en otras: el cliente puede inventarlas.
 - `email.ts` — arma el correo del QR y lo envía **una vez por clave** (`reservar_correo` en la BD reemplaza la Idempotency-Key, que Cloudflare no tiene; si la BD falla, envía igual). Proveedor: binding `EMAIL` de Cloudflare y, si falla o no existe, Resend. `proveedores-correo.ts` (puro) traduce el mensaje a cada API.
