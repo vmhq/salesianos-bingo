@@ -8,7 +8,6 @@ import { esCursoValido } from "@/lib/cursos";
 import { precioActual } from "@/lib/precio";
 import { mensajeVenta } from "@/lib/periodo-venta";
 import { ventaActual } from "@/lib/venta";
-import { enmascararCorreo } from "@/lib/correo";
 import { ipCliente, permitirPeticion, verificarCaptcha } from "@/lib/proteccion";
 
 export const dynamic = "force-dynamic";
@@ -72,7 +71,8 @@ export async function POST(req: Request) {
   const autorizados = ((existente?.correos_autorizados as { email: string }[] | undefined) || []).map((c) => c.email);
   if (autorizados.length > 0 && !autorizados.includes(datos.email)) {
     return NextResponse.json({
-      error: `Este RUT ya tiene entradas compradas con otro correo (${enmascararCorreo(autorizados[0])}). ` +
+      // Sin pistas del correo registrado: ayudarían a un tercero a adivinarlo
+      error: "Este RUT ya tiene entradas compradas con otro correo. " +
         "Usa ese mismo correo para comprar más, o escribe a la organización para autorizar uno nuevo.",
     }, { status: 409 });
   }

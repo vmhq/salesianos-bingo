@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { correosAutorizados, resumenPorId } from "@/lib/db";
-import { correoVigente } from "@/lib/correo";
+import { correosAutorizados, db, resumenPorId } from "@/lib/db";
+import { correoVigente, esPrimeraCompraPagada } from "@/lib/correo";
 import { formatearRut } from "@/lib/rut";
 import { conciliarCompra, obtenerCompra, procesarPaymentId } from "@/lib/pagos";
 import Refrescar from "../../Refrescar";
@@ -36,6 +36,15 @@ export default async function CompraPage({
   const alumno = await resumenPorId(compra.alumno_id);
   // La página siempre muestra el QR vigente: solo se entrega mientras el correo de la compra siga autorizado
   const sinAcceso = !!alumno && !correoVigente(compra.comprador_email, await correosAutorizados(alumno.id));
+  // El QR cubre todas las entradas del RUT: en pantalla solo se muestra a quien hizo la primera compra pagada.
+  // En las siguientes va solo por correo (conocer el correo autorizado no basta para obtenerlo).
+  let qrEnPantalla = false;
+  if (alumno && compra.estado === "pagado") {
+    const { data: pagadas, error } = await db()
+      .from("compras").select("id, pagado_at").eq("alumno_id", alumno.id).eq("estado", "pagado");
+    if (error) console.error("compra: pagadas del alumno", error);
+    else qrEnPantalla = esPrimeraCompraPagada(compra, pagadas || []);
+  }
   const fallo = sp.status === "rejected" || sp.status === "failure" || sp.collection_status === "rejected";
 
   return (
@@ -52,6 +61,24 @@ export default async function CompraPage({
             <strong>{compra.comprador_email}</strong>. Si fue un error, la compra se puede reembolsar.
           </p>
           <Link className="btn sec" href="/">Volver al inicio</Link>
+        </div>
+      ) : compra.estado === "pagado" && alumno && !qrEnPantalla ? (
+        <div className="card centro">
+          <div className="exito">✅ ¡Pago confirmado!</div>
+          <p style={{ marginTop: 16 }}>
+            <strong>{alumno.nombre}</strong> · {alumno.curso}
+            <br />
+            <span className="muted">RUT {formatearRut(alumno.rut)}</span>
+          </p>
+          <p>
+            Esta compra: <strong>{compra.cantidad}</strong> entrada(s).
+          </p>
+          <p>
+            Este RUT ya tenía entradas, así que por seguridad el QR <strong>solo se envía por correo</strong> a{" "}
+            <strong>{compra.comprador_email}</strong> 📩
+          </p>
+          <p className="muted">Si no llega, revisa spam o usa "Reenviar mi QR".</p>
+          <Link className="btn sec" href="/reenviar">Reenviar mi QR</Link>
         </div>
       ) : compra.estado === "pagado" && alumno ? (
         <div className="card centro">
