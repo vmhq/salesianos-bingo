@@ -1,0 +1,61 @@
+# Revisión automática de cada PR y de cada push a main:
+# tipos, pruebas de los módulos puros, pruebas de las funciones SQL contra un Postgres real
+# (aplicando todas las migraciones 0001→N en una base vacía) y build de producción.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        # Misma versión mayor que el proyecto de Supabase
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL_PRUEBAS: postgres://postgres:postgres@localhost:5432/postgres
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Tipos
+        run: npm run typecheck
+
+      - name: Pruebas de módulos puros
+        run: npm test
+
+      - name: Pruebas de la base (migraciones y funciones SQL)
+        run: npm run test:sql
+
+      - name: Build
+        run: npm run build

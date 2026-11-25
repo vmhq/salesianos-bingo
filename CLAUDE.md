@@ -14,8 +14,9 @@ npm run build                # build de producción (también valida tipos de Ne
 npm run preview              # build con OpenNext y worker local de Cloudflare (usa .dev.vars)
 npm run deploy               # build con OpenNext y despliegue a Cloudflare Workers
 npm run typecheck            # tsc --noEmit
-npm test                     # todas las pruebas (node:test, sin framework)
+npm test                     # pruebas de módulos puros (node:test, sin framework)
 node --test --experimental-strip-types tests/rut.test.ts   # una sola prueba
+npm run test:sql             # pruebas de funciones SQL (requiere DATABASE_URL_PRUEBAS, Postgres local)
 ```
 
 Node 26 (`.node-version` y `engines`), npm 11.20.0 (`packageManager`). No hay linter configurado.
@@ -23,7 +24,8 @@ Node 26 (`.node-version` y `engines`), npm 11.20.0 (`packageManager`). No hay li
 ## Pruebas
 
 - Corren con el runner nativo de Node y `--experimental-strip-types`, **sin bundler**: los tests importan con extensión explícita (`../src/lib/rut.ts`) y no resuelven el alias `@/`.
-- Por eso solo se prueban módulos puros de `src/lib/` (`rut`, `firma`, `cursos`, `correo`, `remitente`, `plataforma`, `proveedores-correo`, `reembolso`, `periodo-venta`, `origen`, `csv`), que no importan `server-only`, ni Supabase ni `config`. Si se quiere probar lógica nueva, extraerla a un módulo puro así; no agregar `import "server-only"` ni dependencias de BD a esos archivos.
+- **Funciones SQL**: `tests/sql/` las prueba contra un Postgres real con el cliente `pg`. `tests/sql/base.ts` crea una base por archivo, replica lo que Supabase trae (pgcrypto en `extensions`, roles `anon`/`authenticated`/`service_role` con sus permisos por defecto), aplica todas las migraciones en orden y la borra al final. Solo acepta hosts locales, más el host `postgres` cuando `CI=true` (servicio de GitLab CI). `seguridad.test.ts` falla si una migración nueva olvida un `revoke`, el RLS o el `search_path`. Toda función o regla nueva en SQL debería llevar su prueba aquí. CI corre tipos, ambas suites y el build, en GitHub (`.github/workflows/ci.yml`) y en GitLab (`.gitlab-ci.yml`); si cambia un paso, cambiarlo en los dos.
+- En `npm test` solo se prueban módulos puros de `src/lib/` (`rut`, `firma`, `cursos`, `correo`, `remitente`, `plataforma`, `proveedores-correo`, `reembolso`, `periodo-venta`, `origen`, `csv`), que no importan `server-only`, ni Supabase ni `config`. Si se quiere probar lógica nueva, extraerla a un módulo puro así; no agregar `import "server-only"` ni dependencias de BD a esos archivos.
 
 ## Arquitectura
 

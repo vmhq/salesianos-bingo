@@ -62,6 +62,20 @@ npm run dev
 npm test
 ```
 
+### Pruebas de la base
+
+`npm run test:sql` prueba las funciones SQL (pagos, puerta, reembolsos, límites y permisos) contra un Postgres real. Cada archivo crea una base vacía, le aplica todas las migraciones en orden y la borra al terminar. Solo acepta un Postgres local (en CI, también el servicio `postgres`): nunca apuntar a Supabase.
+
+```bash
+docker run -d --name bingo-pg-pruebas -e POSTGRES_PASSWORD=postgres -p 54329:5432 postgres:17-alpine
+DATABASE_URL_PRUEBAS=postgres://postgres:postgres@localhost:54329/postgres npm run test:sql
+```
+
+La integración continua corre tipos, `npm test`, `npm run test:sql` y el build, con un Postgres 17 de servicio:
+
+- **GitHub Actions** (`.github/workflows/ci.yml`): en cada PR y en cada push a `main`.
+- **GitLab CI** (`.gitlab-ci.yml`): en cada merge request y en cada push a una rama sin MR abierto. La imagen `node:26` debe coincidir con `.node-version`.
+
 ## Día del evento ✅
 
 - [ ] Hacer una compra de prueba real y escanearla.
