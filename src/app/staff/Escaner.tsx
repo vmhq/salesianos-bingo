@@ -20,10 +20,13 @@ function leer(k: string) {
 function guardar(k: string, v: string) {
   try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ }
 }
+let audioCtx: AudioContext | null = null;
+
 function avisar(ok: boolean) {
   try { navigator.vibrate?.(ok ? 80 : [120, 80, 120]); } catch { /* */ }
   try {
-    const ctx = new AudioContext();
+    const ctx = audioCtx ?? (audioCtx = new AudioContext());
+    if (ctx.state === "suspended") void ctx.resume();
     const o = ctx.createOscillator();
     o.frequency.value = ok ? 880 : 220;
     o.connect(ctx.destination);
@@ -55,12 +58,27 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState("");
   const [exito, setExito] = useState("");
-  const [camara, setCamara] = useState<"apagada" | "activa" | "error">("apagada");
+  const [camara, setCamara] = useState<"apagada" | "iniciando" | "activa" | "error">("apagada");
   const [rut, setRut] = useState("");
   const lector = useRef<import("html5-qrcode").Html5Qrcode | null>(null);
   const ocupado = useRef(false);
+  const desmontado = useRef(false);
 
   useEffect(() => setPuesto(leer("bingo_puesto")), []);
+
+  useEffect(() => {
+    desmontado.current = false;
+    return () => {
+      desmontado.current = true;
+      const l = lector.current;
+      lector.current = null;
+      if (l) {
+        Promise.resolve(l.isScanning ? l.stop() : undefined)
+          .catch(() => {})
+          .finally(() => { try { l.clear(); } catch { /* */ } });
+      }
+    };
+  }, []);
 
   const consultar = useCallback(async (body: { codigo?: string; rut?: string }) => {
     if (ocupado.current) return;
@@ -74,7 +92,8 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
       });
       if (r.status === 401) { window.location.reload(); return; }
-      const data = (await r.json()) as Resultado;
+      const data = (await r.json()) as Resultado & { error?: string };
+      if (!r.ok) throw new Error(data.error || "Error al consultar. Reintenta.");
       setRes(data);
       const a = data.alumno;
       if (a) {
@@ -85,8 +104,10 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
         setPersonas(c > 0 ? Math.min(a.personasPendientes, c * 2) : Math.min(1, a.personasPendientes));
       }
       avisar(data.estado === "ok" || data.estado === "acompanante");
-    } catch {
-      setError("Sin conexión. Reintenta o usa la lista de respaldo.");
+    } catch (e) {
+      setError(e instanceof Error && e.message && e.name !== "TypeError"
+        ? e.message
+        : "Sin conexión. Reintenta o usa la lista de respaldo.");
       avisar(false);
     } finally {
       setCargando(false);
@@ -94,8 +115,11 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
   }, []);
 
   async function iniciarCamara() {
+    if (camara === "iniciando" || camara === "activa") return;
+    setCamara("iniciando");
     try {
       const { Html5Qrcode } = await import("html5-qrcode");
+      if (desmontado.current) return;
       const l = new Html5Qrcode("lector", { verbose: false });
       lector.current = l;
       await l.start(
@@ -104,10 +128,15 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
         (texto) => consultar({ codigo: texto }),
         () => {},
       );
+      if (desmontado.current) {
+        l.stop().catch(() => {}).finally(() => { try { l.clear(); } catch { /* */ } });
+        return;
+      }
       setCamara("activa");
     } catch (e) {
       console.error(e);
-      setCamara("error");
+      lector.current = null;
+      if (!desmontado.current) setCamara("error");
     }
   }
 
@@ -125,6 +154,7 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ alumnoId: res.alumno.id, cartones, personas, puesto }),
       });
+      if (r.status === 401) { window.location.reload(); return; }
       const data = await r.json();
       if (!r.ok) throw new Error(data.error || "Error");
       const partes = [];
@@ -178,15 +208,24 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
       <div className="card" style={{ padding: 12 }}>
         <div id="lector" />
         {camara !== "activa" && (
-          <button className="btn" onClick={iniciarCamara}>
-            {camara === "error" ? "Reintentar cámara 📷" : "Activar cámara 📷"}
+          <button className="btn" onClick={iniciarCamara} disabled={camara === "iniciando"}>
+            {camara === "iniciando" ? "Iniciando cámara…" : camara === "error" ? "Reintentar cámara 📷" : "Activar cámara 📷"}
           </button>
         )}
         {camara === "error" && <div className="error">No se pudo abrir la cámara. Revisa los permisos o busca por RUT.</div>}
       </div>
 
       {cargando && !res && <div className="aviso">Consultando…</div>}
-      {error && <div className="error">{error}</div>}
+      {error && (
+        <div className="error">
+          {error}
+          {!res && (
+            <button type="button" className="btn sec pequeno" style={{ marginTop: 10 }} onClick={siguiente}>
+              {camara === "activa" ? "Reanudar escáner 📷" : "Continuar"}
+            </button>
+          )}
+        </div>
+      )}
 
       {res && (
         <div className={`resultado ${clase}`}>

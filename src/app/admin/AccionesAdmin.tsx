@@ -31,7 +31,7 @@ export default function AccionesAdmin() {
       const r = await fetch("/api/admin/sesiones", { method: "POST" });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "Error");
-      setMsg("✅ Sesiones cerradas. Si cambiaste una contraseña, recuerda que el cambio en Vercel necesita un nuevo despliegue.");
+      setMsg("✅ Sesiones cerradas. Si cambiaste una contraseña, recuerda actualizar el secreto en Cloudflare (o redesplegar en Vercel).");
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "Error");
     } finally {

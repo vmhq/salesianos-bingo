@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db, resumenPorId } from "@/lib/db";
 import { enviarCorreoCompra, obtenerCompra } from "@/lib/pagos";
+import { MAX_CANTIDAD_COMPRA } from "@/lib/limites-point";
 import { precioActual } from "@/lib/precio";
 import { normalizarRut } from "@/lib/rut";
 import { esCursoValido } from "@/lib/cursos";
@@ -18,7 +19,7 @@ const Esquema = z.object({
   compradorNombre: z.string().trim().max(100).optional().default(""),
   email: z.union([z.literal(""), z.string().trim().toLowerCase().pipe(z.email())]).optional().default(""),
   telefono: z.string().trim().max(20).optional().default(""),
-  cantidad: z.coerce.number().int().min(1).max(100),
+  cantidad: z.coerce.number().int().min(1).max(MAX_CANTIDAD_COMPRA),
   medio: z.enum(["efectivo", "pos"]),
   referencia: z.string().trim().max(60).optional().default(""),
   ingresar: z.boolean(),

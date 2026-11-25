@@ -55,6 +55,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
     db()
       .from("compras")
       .select("*, alumnos(rut, nombre, curso)")
+      .eq("estado", "pagado")
       .in("medio_pago", ["efectivo", "pos"])
       .gte("pagado_at", inicioHoy.toISOString())
       .order("pagado_at", { ascending: false })

@@ -5,7 +5,7 @@ import { formatearRut, normalizarRut } from "@/lib/rut";
 import SelectorCurso from "./SelectorCurso";
 import Captcha, { reiniciarCaptcha } from "./Captcha";
 
-export default function Formulario({ precio, maxPorCompra }: { precio: number; maxPorCompra: number }) {
+export default function Formulario({ precio, maxPorCompra, reservaMin }: { precio: number; maxPorCompra: number; reservaMin: number }) {
   const max = maxPorCompra;
   const [cantidad, setCantidad] = useState(1);
   const [rut, setRut] = useState("");
@@ -123,7 +123,7 @@ export default function Formulario({ precio, maxPorCompra }: { precio: number; m
         )}
       </button>
       <p className="muted" style={{ fontSize: "0.85rem", marginTop: 12, marginBottom: 0 }}>
-        Tienes {30} minutos para completar el pago. Usamos tus datos solo para gestionar tu entrada.
+        Tienes {reservaMin} minutos para completar el pago. Usamos tus datos solo para gestionar tu entrada.
       </p>
     </form>
   );

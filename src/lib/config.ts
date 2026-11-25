@@ -2,6 +2,7 @@ import "server-only";
 import { armarRemitente } from "./remitente";
 import { enCloudflareWorkers } from "./plataforma";
 import { resolverZona } from "./periodo-venta";
+import { MAX_CANTIDAD_COMPRA } from "./limites-point";
 
 function req(nombre: string): string {
   const v = process.env[nombre];
@@ -30,7 +31,7 @@ export const config = {
     lugar: process.env.EVENTO_LUGAR || "",
   },
   precio: num("PRECIO_ENTRADA", 1000),
-  maxPorCompra: num("MAX_POR_COMPRA", 10),
+  maxPorCompra: Math.min(num("MAX_POR_COMPRA", 10), MAX_CANTIDAD_COMPRA),
   reservaMin: num("RESERVA_MINUTOS", 30),
   /** Cierre manual de la venta online; las fechas se configuran en /admin (ver venta.ts) */
   ventasAbiertas: process.env.VENTAS_ABIERTAS !== "false",

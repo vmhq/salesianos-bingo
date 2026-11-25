@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { correoVigente, esPrimeraCompraPagada } from "../src/lib/correo.ts";
+import { correoVigente, datosReenvio, esPrimeraCompraPagada } from "../src/lib/correo.ts";
 
 test("un correo quitado o ausente deja de estar vigente", () => {
   assert.equal(correoVigente("a@b.cl", ["a@b.cl", "c@d.cl"]), true);
@@ -20,4 +20,12 @@ test("solo la primera compra pagada del RUT muestra el QR en la página de retor
   assert.equal(esPrimeraCompraPagada(b, [b, { id: "c", pagado_at: b.pagado_at }]), false);
   assert.equal(esPrimeraCompraPagada(b, [b, { id: "c", pagado_at: null }]), false);
   assert.equal(esPrimeraCompraPagada({ id: "a", pagado_at: null }, []), false);
+});
+
+test("datosReenvio funciona tanto con compra propia como para correo autorizado en /admin sin compra", () => {
+  assert.deepEqual(
+    datosReenvio({ comprador_nombre: "Ana", cantidad: 2, tipo_entrada: "carton" }),
+    { compradorNombre: "Ana", cantidadCompra: 2, tipo: "carton" },
+  );
+  assert.deepEqual(datosReenvio(undefined), { compradorNombre: "", cantidadCompra: 0 });
 });
