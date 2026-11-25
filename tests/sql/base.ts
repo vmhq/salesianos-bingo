@@ -14,7 +14,7 @@ import pg from "pg";
 
 const MIGRACIONES = join(import.meta.dirname, "../../supabase/migrations");
 const HOSTS_LOCALES = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
-// En GitLab CI el servicio de Postgres se alcanza por su nombre, no por localhost (GitLab y GitHub definen CI=true)
+// En GitLab CI el servicio de Postgres se alcanza por su nombre, no por localhost (GitLab define CI=true)
 const HOSTS_CI = new Set(["postgres"]);
 
 function urlAdmin(): URL {

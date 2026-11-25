@@ -1,4 +1,4 @@
-# Revisión automática en GitLab (equivalente a .github/workflows/ci.yml):
+# Revisión automática de cada merge request y de cada push:
 # tipos, pruebas de los módulos puros, pruebas de las funciones SQL contra un Postgres real
 # (aplicando todas las migraciones 0001→N en una base vacía) y build de producción.
 

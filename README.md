@@ -71,10 +71,7 @@ docker run -d --name bingo-pg-pruebas -e POSTGRES_PASSWORD=postgres -p 54329:543
 DATABASE_URL_PRUEBAS=postgres://postgres:postgres@localhost:54329/postgres npm run test:sql
 ```
 
-La integración continua corre tipos, `npm test`, `npm run test:sql` y el build, con un Postgres 17 de servicio:
-
-- **GitHub Actions** (`.github/workflows/ci.yml`): en cada PR y en cada push a `main`.
-- **GitLab CI** (`.gitlab-ci.yml`): en cada merge request y en cada push a una rama sin MR abierto. La imagen `node:26` debe coincidir con `.node-version`.
+GitLab CI (`.gitlab-ci.yml`) corre tipos, `npm test`, `npm run test:sql` y el build, con un Postgres 17 de servicio, en cada merge request y en cada push a una rama sin MR abierto. La imagen `node:26` debe coincidir con `.node-version`.
 
 ## Día del evento ✅
 
