@@ -92,8 +92,9 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
       });
       if (r.status === 401) { window.location.reload(); return; }
-      const data = (await r.json()) as Resultado & { error?: string };
-      if (!r.ok) throw new Error(data.error || "Error al consultar. Reintenta.");
+      // Un 502 o una página de error no traen JSON: no mostrar el error de parseo al staff
+      const data = (await r.json().catch(() => null)) as (Resultado & { error?: string }) | null;
+      if (!r.ok || !data) throw new Error(data?.error || `Error del servidor (${r.status}). Reintenta.`);
       setRes(data);
       const a = data.alumno;
       if (a) {
@@ -155,8 +156,8 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
         body: JSON.stringify({ alumnoId: res.alumno.id, cartones, personas, puesto }),
       });
       if (r.status === 401) { window.location.reload(); return; }
-      const data = await r.json();
-      if (!r.ok) throw new Error(data.error || "Error");
+      const data = await r.json().catch(() => null);
+      if (!r.ok || !data) throw new Error(data?.error || `Error del servidor (${r.status}). Reintenta.`);
       const partes = [];
       if (cartones > 0) partes.push(`${cartones} cartón(es) entregado(s)`);
       if (personas > 0) partes.push(`${personas} persona(s) ingresada(s)`);
@@ -174,7 +175,9 @@ export default function Escaner({ children }: { children?: React.ReactNode }) {
       setCartones(0); setPersonas(0);
       avisar(true);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Error");
+      setError(e instanceof Error && e.message && e.name !== "TypeError"
+        ? e.message
+        : "Sin conexión. Reintenta.");
       avisar(false);
     } finally {
       setCargando(false);
