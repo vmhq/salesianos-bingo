@@ -24,7 +24,7 @@
 6. Día del bingo: `/staff` → escáner (cámara) o búsqueda por RUT → `registrar_entrega` (atómica, nunca entrega más de lo pagado).
 
 ## A prueba de fallos
-- **Webhook perdido** → conciliación en la página de retorno, cron diario y botón “Conciliar ahora” en `/admin`.
+- **Webhook perdido** → conciliación en la página de retorno, cron cada 10 minutos (lo reciente) y diario (3 días), y botón “Conciliar ahora” en `/admin`.
 - **Webhook repetido** → `mp_payment_id` único + función idempotente.
 - **Mismo link pagado dos veces** → se registra como compra extra (no se pierde dinero ni entradas).
 - **Correo fallido** → si Cloudflare Email falla (o topa su límite diario) sale por Resend; si ambos fallan se guarda el error y se reintenta en la conciliación; `/reenviar` permite pedirlo de nuevo (RUT + correo).

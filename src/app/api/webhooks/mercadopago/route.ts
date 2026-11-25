@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * Antigüedad máxima de la firma. Es amplia a propósito: si Mercado Pago reintenta un aviso con la firma
- * original, igual se procesa. Lo que se rechace por viejo lo recupera la conciliación (cron diario y botón en /admin).
+ * original, igual se procesa. Lo que se rechace por viejo lo recupera la conciliación (crons y botón en /admin).
  */
 const TOLERANCIA_FIRMA_SEG = 24 * 3600;
 
