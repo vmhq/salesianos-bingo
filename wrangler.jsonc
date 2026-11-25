@@ -13,8 +13,9 @@
   "routes": [{ "pattern": "bingosdb.vmhq.cl", "custom_domain": true }],
   // Cloudflare Email Service (correo principal; Resend queda de respaldo)
   "send_email": [{ "name": "EMAIL" }],
-  // Conciliación diaria (reemplaza al cron de vercel.json). Hora UTC.
-  "triggers": { "crons": ["0 9 * * *"] },
+  // Conciliación (reemplaza al cron de vercel.json). Hora UTC. Deben coincidir con CRON_RAPIDO y
+  // CRON_COMPLETO de src/lib/conciliacion.ts: cada 10 minutos lo reciente, y a diario los últimos 3 días.
+  "triggers": { "crons": ["*/10 * * * *", "5 9 * * *"] },
   "observability": { "enabled": true },
   // Conserva las variables cargadas en el panel al desplegar (sin esto, cada deploy las borraría)
   "keep_vars": true,

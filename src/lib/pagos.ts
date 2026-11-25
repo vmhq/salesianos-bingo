@@ -4,6 +4,7 @@ import { correosAutorizados, db, registrarEvento, resumenPorId, type Compra } fr
 import { buscarPagosPorReferencia, obtenerPago, type PagoMP } from "./mercadopago";
 import { EnvioEnCurso, enviarCorreoEntrada } from "./email";
 import { correoVigente } from "./correo";
+import { OPCIONES, type ModoConciliacion } from "./conciliacion";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -126,12 +127,20 @@ export async function conciliarCompra(compraId: string, origen = "conciliacion")
   }
 }
 
-/** Revisa compras pendientes o expiradas recientes (últimos 3 días) y correos no enviados. */
-export async function conciliarTodo(): Promise<{ revisadas: number; correos: number; expiradas: number }> {
-  const desde = new Date(Date.now() - 3 * 24 * 3600_000).toISOString();
+/**
+ * Revisa compras pendientes o expiradas recientes y correos no enviados. El modo define cuánto
+ * hacia atrás mira (ver conciliacion.ts): "rapido" cada 10 minutos, "completo" una vez al día y en /admin.
+ */
+export async function conciliarTodo(
+  modo: ModoConciliacion = "completo",
+): Promise<{ modo: ModoConciliacion; revisadas: number; correos: number; expiradas: number }> {
+  const op = OPCIONES[modo];
+  const hace = (horas: number) => new Date(Date.now() - horas * 3600_000).toISOString();
   const { data: pendientes, error } = await db()
     .from("compras").select("id, estado, mp_order_id").in("estado", ["pendiente", "expirado"])
-    .gte("created_at", desde).limit(500);
+    .gte("created_at", hace(op.horasCompras))
+    .order("created_at", { ascending: false }) // si hay más que el máximo, primero las más nuevas
+    .limit(op.maxCompras);
   if (error) throw error;
 
   let revisadas = 0;
@@ -157,8 +166,12 @@ export async function conciliarTodo(): Promise<{ revisadas: number; correos: num
     }
   }
 
-  const { data: sinCorreo } = await db()
-    .from("compras").select("id").eq("estado", "pagado").eq("qr_retenido", false).is("email_enviado_at", null).not("comprador_email", "is", null).limit(200);
+  // En el modo rápido solo se reintentan correos recientes: uno que falla siempre (p. ej. un correo
+  // inexistente) no se reintenta cada 10 minutos para siempre; el completo lo sigue intentando a diario.
+  let consultaCorreos = db()
+    .from("compras").select("id").eq("estado", "pagado").eq("qr_retenido", false).is("email_enviado_at", null).not("comprador_email", "is", null);
+  if (op.horasCorreos !== null) consultaCorreos = consultaCorreos.gte("pagado_at", hace(op.horasCorreos));
+  const { data: sinCorreo } = await consultaCorreos.limit(op.maxCorreos);
   let correos = 0;
   for (const c of sinCorreo || []) if (await enviarCorreoCompra(c.id)) correos++;
 
@@ -167,7 +180,7 @@ export async function conciliarTodo(): Promise<{ revisadas: number; correos: num
     .from("compras").update({ estado: "expirado", updated_at: new Date().toISOString() })
     .eq("estado", "pendiente").lt("created_at", limite).select("id");
 
-  return { revisadas, correos, expiradas: exp?.length || 0 };
+  return { modo, revisadas, correos, expiradas: exp?.length || 0 };
 }
 
 /** Envía el QR (vigente) a cada correo autorizado del alumno. Devuelve cuántos se enviaron. */

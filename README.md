@@ -50,7 +50,7 @@ El plan incluye 3.000 correos al mes de Email Service.
    **Ojo con el firewall de la zona**: al pasar por Cloudflare se aplican sus reglas (WAF). Un bloqueo por país
    deja fuera los webhooks de Mercado Pago (llegan desde fuera de Chile), el proxy de imágenes de Gmail y las vistas
    previas de WhatsApp. En `vmhq.cl` la regla "Bloquear tráfico fuera de CL" excluye el host `bingosdb.vmhq.cl`.
-6. El cron diario está en `wrangler.jsonc` (`triggers`) y llama a `/api/cron/conciliar` con `CRON_SECRET`.
+6. Los crons de conciliación están en `wrangler.jsonc` (`triggers`) y llaman a `/api/cron/conciliar` con `CRON_SECRET`: cada 10 minutos el **rápido** (compras de las últimas 2 horas) y a diario, 09:05 UTC, el **completo** (últimos 3 días). Ver `src/lib/conciliacion.ts`. En Vercel queda solo el diario completo.
 7. Enviar un correo de prueba real (compra de prueba o `/reenviar`) y revisar que el QR se vea dentro del correo.
 
 ## Desarrollo
