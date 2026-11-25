@@ -6,7 +6,7 @@ import { formatearRut, normalizarRut } from "@/lib/rut";
 import TerminalPoint from "./TerminalPoint";
 import SelectorCurso from "../SelectorCurso";
 import { esCursoValido } from "@/lib/cursos";
-import { errorMontoPoint } from "@/lib/limites-point";
+import { errorMontoPoint, MAX_CANTIDAD_COMPRA } from "@/lib/limites-point";
 
 /**
  * Venta presencial: SOLO INGRESO (sin cartón), 1 persona por entrada.
@@ -20,7 +20,7 @@ type Resultado = {
   alumno: { nombre: string; curso: string; rut: string } | null;
 };
 
-type Cobro = { compraId: string; monto: number; estado: string; aviso?: string };
+type Cobro = { compraId: string; monto: number; estado: string; aviso?: string; sondeoDetenido?: boolean };
 
 const NOMBRE: Record<Medio, string> = { point: "POS Point", efectivo: "Efectivo", pos: "POS (manual)" };
 
@@ -98,6 +98,7 @@ export default function VentaPresencial({ precio }: { precio: number }) {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ ...datosBase(), terminalId: terminal }),
         });
+        if (r.status === 401) { window.location.reload(); return; }
         const d = await r.json();
         if (!r.ok) throw new Error(d.error || "Error");
         setCobro({ compraId: d.compraId, monto: d.monto ?? total, estado: "esperando" });
@@ -120,6 +121,7 @@ export default function VentaPresencial({ precio }: { precio: number }) {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...datosBase(), medio, referencia }),
       });
+      if (r.status === 401) { window.location.reload(); return; }
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "Error");
       setRes({ ...d, medio, cantidad, ingresar });
@@ -131,29 +133,64 @@ export default function VentaPresencial({ precio }: { precio: number }) {
     }
   }
 
+  function detenerSondeo() {
+    if (sondeo.current) {
+      clearInterval(sondeo.current);
+      sondeo.current = null;
+    }
+  }
+
+  async function consultarEstado(compraId: string): Promise<boolean> {
+    try {
+      const r = await fetch(`/api/staff/pos/estado?compra=${encodeURIComponent(compraId)}`);
+      if (r.status === 401) {
+        detenerSondeo();
+        window.location.reload();
+        return true;
+      }
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.estado) {
+        setCobro((c) => c && { ...c, aviso: d.error || "No se pudo consultar el estado, reintentando…" });
+        return false;
+      }
+      if (d.estado === "pagado") {
+        detenerSondeo();
+        setCobro(null);
+        setRes({ ...d, medio: "point" });
+        router.refresh();
+        return true;
+      }
+      const terminado = ["rechazado", "cancelado", "expirado", "error_monto"].includes(d.estado);
+      if (terminado) detenerSondeo();
+      setCobro((c) => c && { ...c, estado: d.estado, aviso: d.aviso, sondeoDetenido: false });
+      return terminado;
+    } catch {
+      setCobro((c) => c && { ...c, aviso: "Sin conexión, reintentando…" });
+      return false;
+    }
+  }
+
   function iniciarSondeo(compraId: string) {
-    if (sondeo.current) clearInterval(sondeo.current);
+    detenerSondeo();
     const t0 = Date.now();
     sondeo.current = setInterval(async () => {
-      try {
-        const r = await fetch(`/api/staff/pos/estado?compra=${compraId}`);
-        const d = await r.json();
-        if (d.estado === "pagado") {
-          clearInterval(sondeo.current!);
-          setCobro(null);
-          setRes({ ...d, medio: "point" });
-          router.refresh();
-          return;
-        }
-        if (["rechazado", "cancelado", "expirado", "error_monto"].includes(d.estado)) {
-          clearInterval(sondeo.current!);
-        }
-        setCobro((c) => c && { ...c, estado: d.estado, aviso: d.aviso });
-      } catch {
-        setCobro((c) => c && { ...c, aviso: "Sin conexión, reintentando…" });
+      const terminado = await consultarEstado(compraId);
+      if (!terminado && Date.now() - t0 > 6 * 60_000) {
+        detenerSondeo();
+        setCobro((c) => c && {
+          ...c,
+          sondeoDetenido: true,
+          aviso: "Pasaron 6 minutos sin confirmación automática. Revisa el POS o consulta el estado manualmente.",
+        });
       }
-      if (Date.now() - t0 > 6 * 60_000) clearInterval(sondeo.current!);
     }, 3000);
+  }
+
+  async function consultarAhora() {
+    if (!cobro) return;
+    setCobro((c) => c && { ...c, aviso: "Consultando estado…", sondeoDetenido: false });
+    const terminado = await consultarEstado(cobro.compraId);
+    if (!terminado) iniciarSondeo(cobro.compraId);
   }
 
   async function cancelarCobro() {
@@ -162,22 +199,25 @@ export default function VentaPresencial({ precio }: { precio: number }) {
       const r = await fetch("/api/staff/pos/cancelar", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ compra: cobro.compraId }),
       });
-      const d = await r.json();
-      if (d.estado === "pagado") return; // el sondeo mostrará el éxito
-      if (!r.ok) { setCobro({ ...cobro, aviso: d.error }); return; }
-      setCobro({ ...cobro, estado: d.estado || "cancelado" });
+      if (r.status === 401) { detenerSondeo(); window.location.reload(); return; }
+      const d = await r.json().catch(() => ({}));
+      if (d.estado === "pagado") { await consultarEstado(cobro.compraId); return; }
+      if (!r.ok) { setCobro((c) => c && { ...c, aviso: d.error || "No se pudo cancelar. Cancélalo en el POS." }); return; }
+      const estado = d.estado || "cancelado";
+      if (["rechazado", "cancelado", "expirado", "error_monto"].includes(estado)) detenerSondeo();
+      setCobro((c) => c && { ...c, estado, aviso: undefined, sondeoDetenido: false });
     } catch {
-      setCobro({ ...cobro, aviso: "No se pudo cancelar. Cancélalo en el POS." });
+      setCobro((c) => c && { ...c, aviso: "No se pudo cancelar. Cancélalo en el POS." });
     }
   }
 
   function reintentar() {
-    if (sondeo.current) clearInterval(sondeo.current);
+    detenerSondeo();
     setCobro(null); setError(""); setId(crypto.randomUUID());
   }
 
   function nuevaVenta() {
-    if (sondeo.current) clearInterval(sondeo.current);
+    detenerSondeo();
     setId(crypto.randomUUID());
     setRut(""); setNombre(""); setCurso(""); setEmail(""); setReferencia(""); setInfoRut("");
     setCantidad(1); setIngresar(true); setConAlumno(false); setRes(null); setCobro(null); setError("");
@@ -234,7 +274,11 @@ export default function VentaPresencial({ precio }: { precio: number }) {
               {cobro.estado === "esperando" && (
                 <p style={{ marginTop: 10, marginBottom: 0 }}>Si el cobro no aparece en el POS, presiona <strong>Actualizar</strong> o el <strong>botón verde</strong> del terminal.</p>
               )}
-              <p className="muted" style={{ marginTop: 12, marginBottom: 0 }}>Esta pantalla se actualiza sola cuando Mercado Pago confirma el pago.</p>
+              <p className="muted" style={{ marginTop: 12, marginBottom: 0 }}>
+                {cobro.sondeoDetenido
+                  ? "El sondeo automático se detuvo. Usa el botón de abajo para consultar de nuevo."
+                  : "Esta pantalla se actualiza sola cuando Mercado Pago confirma el pago."}
+              </p>
             </>
           ) : (
             <>
@@ -256,7 +300,12 @@ export default function VentaPresencial({ precio }: { precio: number }) {
             <button className="btn sec" onClick={nuevaVenta}>Nueva venta</button>
           </>
         ) : (
-          <button className="btn sec" onClick={cancelarCobro} disabled={cobro.estado === "cancelacion_solicitada"}>Cancelar cobro</button>
+          <>
+            {cobro.sondeoDetenido && (
+              <button className="btn" onClick={consultarAhora}>🔄 Consultar estado ahora</button>
+            )}
+            <button className="btn sec" onClick={cancelarCobro} disabled={cobro.estado === "cancelacion_solicitada"}>Cancelar cobro</button>
+          </>
         )}
       </div>
     );
@@ -280,7 +329,7 @@ export default function VentaPresencial({ precio }: { precio: number }) {
       <div className="contador">
         <button type="button" onClick={() => setCantidad((c) => Math.max(1, c - 1))}>−</button>
         <output>{cantidad}</output>
-        <button type="button" onClick={() => setCantidad((c) => Math.min(100, c + 1))}>+</button>
+        <button type="button" onClick={() => setCantidad((c) => Math.min(MAX_CANTIDAD_COMPRA, c + 1))}>+</button>
         <span className="muted">{cantidad} {cantidad === 1 ? "persona" : "personas"} · sin cartón</span>
       </div>
 

@@ -53,7 +53,7 @@ export default async function Inicio() {
       </div>
 
       {!cerrada ? (
-        <Formulario precio={precio} maxPorCompra={config.maxPorCompra} />
+        <Formulario precio={precio} maxPorCompra={config.maxPorCompra} reservaMin={config.reservaMin} />
       ) : (
         <div className="card aviso">{cerrada}</div>
       )}

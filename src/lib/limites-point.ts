@@ -7,6 +7,8 @@
  */
 export const MONTO_MINIMO_POINT = 1_000;
 export const MONTO_MAXIMO_POINT = 11_000_000;
+/** Tope por compra en la tabla `compras` (check `cantidad between 1 and 50` en 0001_esquema.sql). */
+export const MAX_CANTIDAD_COMPRA = 50;
 
 const clp = (n: number) => `$${n.toLocaleString("es-CL")}`;
 

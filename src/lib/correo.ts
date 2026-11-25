@@ -16,3 +16,15 @@ export function esPrimeraCompraPagada(
   const propia = Date.parse(compra.pagado_at);
   return !pagadas.some((o) => o.id !== compra.id && !(o.pagado_at && Date.parse(o.pagado_at) > propia));
 }
+
+/**
+ * Datos para armar un reenvío de QR a un correo autorizado.
+ * Si el correo fue autorizado manualmente en /admin sin haber hecho una compra propia,
+ * igual puede reenviar el QR (sin fila de "Esta compra").
+ */
+export function datosReenvio<T extends string>(
+  compra: { comprador_nombre: string; cantidad: number; tipo_entrada: T } | undefined,
+): { compradorNombre: string; cantidadCompra: number; tipo?: T } {
+  if (!compra) return { compradorNombre: "", cantidadCompra: 0 };
+  return { compradorNombre: compra.comprador_nombre, cantidadCompra: compra.cantidad, tipo: compra.tipo_entrada };
+}

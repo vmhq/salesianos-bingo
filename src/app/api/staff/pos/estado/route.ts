@@ -5,10 +5,12 @@ import { exigirRol } from "@/lib/sesion";
 
 export const dynamic = "force-dynamic";
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function GET(req: Request) {
   if (!(await exigirRol("staff"))) return NextResponse.json({ error: "Sesión expirada" }, { status: 401 });
   const id = new URL(req.url).searchParams.get("compra") || "";
-  if (!/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: "Compra inválida" }, { status: 400 });
+  if (!UUID.test(id)) return NextResponse.json({ error: "Compra inválida" }, { status: 400 });
 
   let { data: compra } = await db().from("compras").select("*").eq("id", id).maybeSingle<Compra>();
   if (!compra) return NextResponse.json({ error: "No existe" }, { status: 404 });

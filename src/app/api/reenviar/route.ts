@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { db, resumenPorRut } from "@/lib/db";
+import { datosReenvio } from "@/lib/correo";
+import { db, resumenPorRut, type TipoEntrada } from "@/lib/db";
 import { enviarCorreoEntrada } from "@/lib/email";
 import { normalizarRut } from "@/lib/rut";
 import { ipCliente, permitirPeticion, verificarCaptcha } from "@/lib/proteccion";
@@ -39,22 +40,24 @@ export async function POST(req: Request) {
     .from("correos_autorizados").select("email").eq("alumno_id", alumno.id).eq("email", datos.email).maybeSingle();
   if (!autorizado) return NextResponse.json(RESPUESTA);
 
+  // Si el correo hizo una compra propia, incluimos su detalle; si fue autorizado en /admin sin compra propia,
+  // igual se reenvía el QR vigente del alumno (ver datosReenvio).
   const { data: compras } = await db()
     .from("compras").select("id, comprador_nombre, cantidad, tipo_entrada")
     .eq("alumno_id", alumno.id).eq("estado", "pagado").eq("comprador_email", datos.email).eq("qr_retenido", false)
     .order("pagado_at", { ascending: false }).limit(1);
-  const compra = compras?.[0];
-  if (!compra) return NextResponse.json(RESPUESTA);
+  const compra = compras?.[0] as { comprador_nombre: string; cantidad: number; tipo_entrada: TipoEntrada } | undefined;
+  const detalle = datosReenvio(compra);
 
   try {
     // Clave por hora: evita spam, pero permite volver a pedirlo más tarde
     const hora = new Date().toISOString().slice(0, 13);
     await enviarCorreoEntrada({
       para: datos.email,
-      compradorNombre: compra.comprador_nombre,
+      compradorNombre: detalle.compradorNombre,
       alumno,
-      cantidadCompra: compra.cantidad,
-      tipo: compra.tipo_entrada,
+      cantidadCompra: detalle.cantidadCompra,
+      tipo: detalle.tipo,
       idempotencia: `reenvio-${alumno.id}-${datos.email}-${hora}`,
     });
   } catch (e) {
